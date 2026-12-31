@@ -6,6 +6,7 @@
   <title>RouteLedger</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="./config.js"></script>
   <style>
     :root {
       --bg: #0b0f14;
@@ -15,9 +16,9 @@
       --text: #eef3f9;
       --muted: #8ea0b5;
       --accent: #22c55e;
-      --accent-dark: #16a34a;
       --warn: #f59e0b;
       --danger: #ef4444;
+      --info: #38bdf8;
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -40,7 +41,6 @@
       width: 100%;
     }
 
-    /* Top Bar */
     .topbar {
       display: flex;
       align-items: center;
@@ -57,7 +57,6 @@
       gap: 8px;
       font-weight: 700;
       font-size: 16px;
-      letter-spacing: 0.2px;
     }
 
     .badge {
@@ -71,6 +70,7 @@
     }
     .badge.active { background: rgba(34, 197, 94, 0.15); color: #4ade80; border-color: rgba(34, 197, 94, 0.4); }
     .badge.paused { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); }
+    .badge.replay { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); }
 
     .icon-btn {
       background: var(--panel-2);
@@ -83,7 +83,6 @@
       cursor: pointer;
     }
 
-    /* Map */
     #map {
       flex: 1;
       width: 100%;
@@ -91,7 +90,23 @@
       z-index: 1;
     }
 
-    /* Bottom Control Sheet */
+    .replay-banner {
+      display: none;
+      position: fixed;
+      top: 58px;
+      left: 12px;
+      right: 12px;
+      z-index: 600;
+      background: rgba(19, 26, 36, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 12px;
+      padding: 9px 12px;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+    .replay-banner.show { display: flex; }
+
     .sheet {
       background: var(--panel);
       border-top: 1px solid var(--border);
@@ -113,22 +128,10 @@
       padding: 9px 10px;
     }
 
-    .stat-label {
-      font-size: 11px;
-      color: var(--muted);
-      margin-bottom: 3px;
-    }
+    .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .stat-value { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-    .stat-value {
-      font-size: 17px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .controls {
-      display: flex;
-      gap: 8px;
-    }
+    .controls { display: flex; gap: 8px; }
 
     .btn {
       flex: 1;
@@ -143,8 +146,8 @@
     .btn-start { background: var(--accent); color: #052e16; }
     .btn-pause { background: var(--warn); color: #1c1917; }
     .btn-stop  { background: var(--danger); }
+    .btn-sec   { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
 
-    /* Modal / Drawer */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -159,7 +162,7 @@
     .modal {
       width: 100%;
       max-width: 600px;
-      height: 82dvh;
+      height: 84dvh;
       background: var(--panel);
       border-top: 1px solid var(--border);
       border-radius: 18px 18px 0 0;
@@ -167,6 +170,8 @@
       flex-direction: column;
       overflow: hidden;
     }
+
+    .modal-sm { height: auto; max-height: 78dvh; }
 
     .modal-header {
       display: flex;
@@ -221,7 +226,7 @@
     }
     .nav-card:active { opacity: 0.85; }
     .nav-card-title { font-size: 16px; font-weight: 700; }
-    .nav-card-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .nav-card-sub { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
     .nav-arrow { color: var(--muted); font-size: 18px; font-weight: 700; }
 
     .week-card {
@@ -229,20 +234,20 @@
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 14px;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
     .week-head {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
     .week-title { font-size: 15px; font-weight: 700; }
     .week-range { font-size: 12px; color: var(--muted); }
     .week-stats {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      gap: 7px;
     }
     .week-pill {
       background: var(--bg);
@@ -251,7 +256,51 @@
       padding: 8px;
     }
     .week-pill span { display: block; font-size: 10px; color: var(--muted); }
-    .week-pill strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+    .week-pill strong { font-size: 13px; font-variant-numeric: tabular-nums; }
+    .green-text { color: #4ade80; }
+
+    .shift-list {
+      margin-top: 10px;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .shift-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .shift-row strong { font-size: 13px; }
+    .shift-meta { color: var(--muted); font-size: 11px; margin-top: 2px; }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .summary-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+    .summary-box span { display: block; font-size: 11px; color: var(--muted); }
+    .summary-box strong { font-size: 15px; }
 
     .empty {
       text-align: center;
@@ -259,16 +308,9 @@
       padding: 36px 12px;
       font-size: 14px;
     }
-    .breadcrumb {
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 12px;
-    }
-    .divider {
-      height: 1px;
-      background: var(--border);
-      margin: 16px 0;
-    }
+    .breadcrumb { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+    .divider { height: 1px; background: var(--border); margin: 16px 0; }
+    .section-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
   </style>
 </head>
 <body>
@@ -279,6 +321,11 @@
         <span id="gpsBadge" class="badge">Ready</span>
       </div>
       <button id="openSettingsBtn" class="icon-btn">⚙️ Settings</button>
+    </div>
+
+    <div id="replayBanner" class="replay-banner">
+      <span id="replayText">Viewing saved route</span>
+      <button id="exitReplayBtn" class="icon-btn" style="padding:4px 9px;">Clear</button>
     </div>
 
     <div id="map"></div>
@@ -319,14 +366,39 @@
     </div>
   </div>
 
+  <!-- Stop-Shift Earnings Modal -->
+  <div id="finishBackdrop" class="modal-backdrop">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <div class="modal-title">Save Shift</div>
+        <button id="cancelFinishBtn" class="icon-btn">Resume</button>
+      </div>
+      <div class="modal-body">
+        <div class="summary-box">
+          <div><span>Miles</span><strong id="finMiles">0.00</strong></div>
+          <div><span>Fuel Cost</span><strong id="finCost">$0.00</strong></div>
+          <div><span>Time</span><strong id="finTime">00:00</strong></div>
+        </div>
+        <div class="field">
+          <label>Gross Earnings ($) — leave blank for $0.00</label>
+          <input id="finEarnings" type="number" step="0.01" placeholder="e.g. 125.50" />
+        </div>
+        <button id="confirmSaveShiftBtn" class="btn btn-start" style="width:100%;">Save to History</button>
+      </div>
+    </div>
+  </div>
+
+  <input id="restoreFileInput" type="file" accept=".json,application/json" style="display:none;" />
+
   <script>
     const SETTINGS_KEY = 'routeledger_settings_v1';
     const SHIFTS_KEY = 'routeledger_shifts_v1';
+    const ACTIVE_KEY = 'routeledger_active_shift_v1';
 
     const DEFAULT_SETTINGS = {
       gasPrice: 3.15,
       mpg: 30,
-      irsRate: 0.70
+      irsRate: 0.76
     };
 
     const MONTH_NAMES = [
@@ -341,11 +413,9 @@
         return { ...DEFAULT_SETTINGS };
       }
     }
-
     function saveSettings(s) {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
     }
-
     function loadShifts() {
       try {
         const raw = JSON.parse(localStorage.getItem(SHIFTS_KEY));
@@ -354,25 +424,42 @@
         return [];
       }
     }
-
     function saveShifts(list) {
       localStorage.setItem(SHIFTS_KEY, JSON.stringify(list));
     }
 
-    // Map Setup
+    function saveActiveShiftState() {
+      if (state === 'idle') {
+        localStorage.removeItem(ACTIVE_KEY);
+        return;
+      }
+      localStorage.setItem(ACTIVE_KEY, JSON.stringify({
+        state,
+        points,
+        totalMiles,
+        startTimeMs,
+        elapsedBeforePauseMs
+      }));
+    }
+
+    function clearActiveShiftState() {
+      localStorage.removeItem(ACTIVE_KEY);
+    }
+
+    // ---------- Map Setup ----------
     const map = L.map('map', { zoomControl: false }).setView([33.0185, -80.1756], 13);
-        const CARTO_KEY = 'cb1_5xzd_1_f381a1d7c34fa1f3ec2d6f53';
+    const CARTO_KEY = (window.ROUTELEDGER_CONFIG && window.ROUTELEDGER_CONFIG.cartoKey) || '';
     L.tileLayer(`https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`, {
       maxZoom: 19,
       subdomains: 'abcd',
       attribution: '&copy; OpenStreetMap &copy; CARTO'
     }).addTo(map);
 
-
     let routeLine = L.polyline([], { color: '#22c55e', weight: 4 }).addTo(map);
+    let replayLine = L.polyline([], { color: '#38bdf8', weight: 4 }).addTo(map);
     let currentMarker = null;
 
-    // Shift state
+    // ---------- Shift State ----------
     let state = 'idle'; // idle | active | paused
     let points = [];
     let totalMiles = 0;
@@ -382,12 +469,15 @@
     let bgWatcherId = null;
     let geoWatchId = null;
     let settings = loadSettings();
+    let pendingDurationMs = 0;
 
     const gpsBadge = document.getElementById('gpsBadge');
     const liveMilesEl = document.getElementById('liveMiles');
     const liveCostEl = document.getElementById('liveCost');
     const liveTimeEl = document.getElementById('liveTime');
     const controlsEl = document.getElementById('controls');
+    const replayBanner = document.getElementById('replayBanner');
+    const replayText = document.getElementById('replayText');
 
     function haversineMiles(lat1, lon1, lat2, lon2) {
       const R = 3958.7613;
@@ -407,7 +497,7 @@
     }
 
     function formatDuration(ms) {
-      const totalSec = Math.floor(ms / 1000);
+      const totalSec = Math.floor(Math.max(0, ms) / 1000);
       const h = Math.floor(totalSec / 3600);
       const m = Math.floor((totalSec % 3600) / 60);
       const s = totalSec % 60;
@@ -434,16 +524,22 @@
           <button id="stopBtn" class="btn btn-stop">Stop Shift</button>
         `;
         document.getElementById('pauseBtn').onclick = pauseShift;
-        document.getElementById('stopBtn').onclick = stopShift;
+        document.getElementById('stopBtn').onclick = openFinishPrompt;
       } else {
         controlsEl.innerHTML = `
           <button id="resumeBtn" class="btn btn-start">Resume</button>
           <button id="stopBtn" class="btn btn-stop">Stop Shift</button>
         `;
         document.getElementById('resumeBtn').onclick = resumeShift;
-        document.getElementById('stopBtn').onclick = stopShift;
+        document.getElementById('stopBtn').onclick = openFinishPrompt;
       }
     }
+
+    function clearReplay() {
+      replayLine.setLatLngs([]);
+      replayBanner.classList.remove('show');
+    }
+    document.getElementById('exitReplayBtn').onclick = clearReplay;
 
     function onNewPosition(lat, lng) {
       if (state !== 'active') return;
@@ -452,9 +548,11 @@
         const dist = haversineMiles(last[0], last[1], lat, lng);
         if (dist > 0.005 && dist < 5) {
           totalMiles += dist;
+        } else if (dist <= 0.005) {
+          return;
         }
       }
-      points.push([lat, lng]);
+      points.push([Number(lat.toFixed(6)), Number(lng.toFixed(6))]);
       routeLine.setLatLngs(points);
       if (!currentMarker) {
         currentMarker = L.circleMarker([lat, lng], {
@@ -464,6 +562,7 @@
         currentMarker.setLatLng([lat, lng]);
       }
       map.panTo([lat, lng]);
+      saveActiveShiftState();
       updateLiveUI();
     }
 
@@ -521,15 +620,17 @@
     }
 
     async function startShift() {
+      clearReplay();
       state = 'active';
       points = [];
       totalMiles = 0;
       elapsedBeforePauseMs = 0;
       startTimeMs = Date.now();
       routeLine.setLatLngs([]);
+      saveActiveShiftState();
       renderControls();
       updateLiveUI();
-      timerInterval = setInterval(updateLiveUI, 1000);
+      timerInterval = setInterval(() => { updateLiveUI(); saveActiveShiftState(); }, 1000);
       await startLocationTracking();
     }
 
@@ -540,6 +641,7 @@
       startTimeMs = null;
       gpsBadge.textContent = 'Paused';
       gpsBadge.className = 'badge paused';
+      saveActiveShiftState();
       renderControls();
       updateLiveUI();
     }
@@ -550,42 +652,163 @@
       startTimeMs = Date.now();
       gpsBadge.textContent = bgWatcherId ? 'Background GPS' : 'Browser GPS';
       gpsBadge.className = 'badge active';
+      saveActiveShiftState();
       renderControls();
       updateLiveUI();
     }
 
-    async function stopShift() {
+    // ---------- Stop-Shift Earnings Modal ----------
+    const finishBackdrop = document.getElementById('finishBackdrop');
+    function openFinishPrompt() {
+      pendingDurationMs = state === 'active' && startTimeMs
+        ? elapsedBeforePauseMs + (Date.now() - startTimeMs)
+        : elapsedBeforePauseMs;
+      document.getElementById('finMiles').textContent = totalMiles.toFixed(2);
+      document.getElementById('finCost').textContent = `$${fuelCostForMiles(totalMiles).toFixed(2)}`;
+      document.getElementById('finTime').textContent = formatDuration(pendingDurationMs);
+      document.getElementById('finEarnings').value = '';
+      finishBackdrop.classList.add('open');
+    }
+
+    document.getElementById('cancelFinishBtn').onclick = () => {
+      finishBackdrop.classList.remove('open');
+    };
+
+    document.getElementById('confirmSaveShiftBtn').onclick = async () => {
+      finishBackdrop.classList.remove('open');
       await stopLocationTracking();
       clearInterval(timerInterval);
       timerInterval = null;
 
-      const durationMs = state === 'active' && startTimeMs
-        ? elapsedBeforePauseMs + (Date.now() - startTimeMs)
-        : elapsedBeforePauseMs;
-
       const now = new Date();
+      const milesRounded = Number(totalMiles.toFixed(2));
+      const irsRate = Number(settings.irsRate) || DEFAULT_SETTINGS.irsRate;
+      const earningsVal = parseFloat(document.getElementById('finEarnings').value);
+      const earnings = Number.isFinite(earningsVal) && earningsVal >= 0 ? Number(earningsVal.toFixed(2)) : 0;
+
       const shift = {
         id: String(now.getTime()),
         date: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
         timestamp: now.getTime(),
-        miles: Number(totalMiles.toFixed(2)),
-        fuelCost: Number(fuelCostForMiles(totalMiles).toFixed(2)),
-        durationMs
+        miles: milesRounded,
+        fuelCost: Number(fuelCostForMiles(milesRounded).toFixed(2)),
+        deduction: Number((milesRounded * irsRate).toFixed(2)),
+        irsRate,
+        earnings,
+        durationMs: pendingDurationMs,
+        points: points.slice()
       };
+
       const shifts = loadShifts();
       shifts.push(shift);
       saveShifts(shifts);
 
+      clearActiveShiftState();
       state = 'idle';
       startTimeMs = null;
       elapsedBeforePauseMs = 0;
+      totalMiles = 0;
+      points = [];
+      routeLine.setLatLngs([]);
       gpsBadge.textContent = 'Saved';
       gpsBadge.className = 'badge';
       renderControls();
       updateLiveUI();
+    };
+
+    // ---------- Restore Crashed Active Shift on Load ----------
+    async function restoreActiveShiftIfAny() {
+      try {
+        const raw = localStorage.getItem(ACTIVE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (!saved || (saved.state !== 'active' && saved.state !== 'paused')) return;
+
+        state = saved.state;
+        points = Array.isArray(saved.points) ? saved.points : [];
+        totalMiles = Number(saved.totalMiles) || 0;
+        startTimeMs = saved.startTimeMs || null;
+        elapsedBeforePauseMs = Number(saved.elapsedBeforePauseMs) || 0;
+        routeLine.setLatLngs(points);
+        if (points.length > 0) {
+          map.setView(points[points.length - 1], 14);
+        }
+        renderControls();
+        updateLiveUI();
+        if (state === 'active') {
+          timerInterval = setInterval(() => { updateLiveUI(); saveActiveShiftState(); }, 1000);
+          await startLocationTracking();
+        } else {
+          gpsBadge.textContent = 'Paused';
+          gpsBadge.className = 'badge paused';
+        }
+      } catch {}
     }
 
-    // ---------- Settings & History Drill-Down ----------
+    // ---------- Export CSV / Backup JSON / Restore JSON ----------
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+    }
+
+    function exportCSV() {
+      const shifts = loadShifts();
+      const header = ['Date', 'Miles', 'FuelCost', 'Deduction', 'IRSRate', 'Earnings', 'NetProfit', 'DurationMinutes'];
+      const rows = shifts.map(s => {
+        const miles = Number(s.miles) || 0;
+        const fuel = Number(s.fuelCost) || 0;
+        const rate = Number(s.irsRate) || DEFAULT_SETTINGS.irsRate;
+        const ded = s.deduction !== undefined ? Number(s.deduction) : Number((miles * rate).toFixed(2));
+        const earn = Number(s.earnings) || 0;
+        const net = Number((earn - fuel).toFixed(2));
+        const mins = ((Number(s.durationMs) || 0) / 60000).toFixed(1);
+        return [s.date, miles.toFixed(2), fuel.toFixed(2), ded.toFixed(2), rate.toFixed(3), earn.toFixed(2), net.toFixed(2), mins].join(',');
+      });
+      downloadFile(`routeledger-shifts-${new Date().toISOString().slice(0,10)}.csv`, [header.join(','), ...rows].join('\n'), 'text/csv');
+    }
+
+    function exportJSONBackup() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        settings: loadSettings(),
+        shifts: loadShifts()
+      };
+      downloadFile(`routeledger-backup-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(payload), 'application/json');
+    }
+
+    const restoreInput = document.getElementById('restoreFileInput');
+    restoreInput.onchange = e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result));
+          if (data.settings) {
+            settings = { ...DEFAULT_SETTINGS, ...data.settings };
+            saveSettings(settings);
+          }
+          if (Array.isArray(data.shifts)) {
+            saveShifts(data.shifts);
+          }
+          updateLiveUI();
+          alert(`Restored ${Array.isArray(data.shifts) ? data.shifts.length : 0} shifts successfully.`);
+          renderView();
+        } catch {
+          alert('Invalid backup file.');
+        }
+        restoreInput.value = '';
+      };
+      reader.readAsText(file);
+    };
+
+    // ---------- Settings & History Modal ----------
     const modalBackdrop = document.getElementById('modalBackdrop');
     const modalTitle = document.getElementById('modalTitle');
     const modalBody = document.getElementById('modalBody');
@@ -598,41 +821,33 @@
       renderView();
       modalBackdrop.classList.add('open');
     }
-
-    function closeModal() {
-      modalBackdrop.classList.remove('open');
-    }
-
-    function pushView(v) {
-      viewStack.push(v);
-      renderView();
-    }
-
-    function popView() {
-      if (viewStack.length > 1) {
-        viewStack.pop();
-        renderView();
-      }
-    }
+    function closeModal() { modalBackdrop.classList.remove('open'); }
+    function pushView(v) { viewStack.push(v); renderView(); }
+    function popView() { if (viewStack.length > 1) { viewStack.pop(); renderView(); } }
 
     document.getElementById('openSettingsBtn').onclick = openModal;
     document.getElementById('closeModalBtn').onclick = closeModal;
     backBtn.onclick = popView;
-    modalBackdrop.addEventListener('click', e => {
-      if (e.target === modalBackdrop) closeModal();
-    });
+    modalBackdrop.addEventListener('click', e => { if (e.target === modalBackdrop) closeModal(); });
 
-    function getWeekOfMonth(dateObj) {
-      const day = dateObj.getDate();
-      return Math.ceil(day / 7);
-    }
-
+    function getWeekOfMonth(dateObj) { return Math.ceil(dateObj.getDate() / 7); }
     function getWeekRangeLabel(year, monthIdx, weekNum) {
       const startDay = (weekNum - 1) * 7 + 1;
       const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
       const endDay = Math.min(weekNum * 7, daysInMonth);
-      const mShort = MONTH_NAMES[monthIdx].slice(0, 3);
-      return `${mShort} ${startDay}–${endDay}`;
+      return `${MONTH_NAMES[monthIdx].slice(0, 3)} ${startDay}–${endDay}`;
+    }
+
+    function replayShiftOnMap(shift) {
+      if (!shift.points || shift.points.length < 2) {
+        alert('This shift does not have saved GPS route points.');
+        return;
+      }
+      closeModal();
+      replayLine.setLatLngs(shift.points);
+      map.fitBounds(replayLine.getBounds(), { padding: [36, 36] });
+      replayText.textContent = `${shift.date} · ${Number(shift.miles).toFixed(2)} mi`;
+      replayBanner.classList.add('show');
     }
 
     function groupShiftsByYearMonthWeek() {
@@ -644,16 +859,22 @@
         const m = d.getMonth();
         const w = getWeekOfMonth(d);
 
-        if (!tree[y]) tree[y] = { miles: 0, cost: 0, count: 0, months: {} };
-        if (!tree[y].months[m]) tree[y].months[m] = { miles: 0, cost: 0, count: 0, weeks: {} };
-        if (!tree[y].months[m].weeks[w]) tree[y].months[m].weeks[w] = { miles: 0, cost: 0, count: 0 };
+        if (!tree[y]) tree[y] = { miles: 0, cost: 0, ded: 0, earn: 0, dur: 0, count: 0, months: {} };
+        if (!tree[y].months[m]) tree[y].months[m] = { miles: 0, cost: 0, ded: 0, earn: 0, dur: 0, count: 0, weeks: {} };
+        if (!tree[y].months[m].weeks[w]) tree[y].months[m].weeks[w] = { miles: 0, cost: 0, ded: 0, earn: 0, dur: 0, count: 0, shifts: [] };
 
         const miles = Number(s.miles) || 0;
         const cost = Number(s.fuelCost) || 0;
+        const rate = Number(s.irsRate) || DEFAULT_SETTINGS.irsRate;
+        const ded = s.deduction !== undefined ? Number(s.deduction) : miles * rate;
+        const earn = Number(s.earnings) || 0;
+        const dur = Number(s.durationMs) || 0;
 
-        tree[y].miles += miles; tree[y].cost += cost; tree[y].count += 1;
-        tree[y].months[m].miles += miles; tree[y].months[m].cost += cost; tree[y].months[m].count += 1;
-        tree[y].months[m].weeks[w].miles += miles; tree[y].months[m].weeks[w].cost += cost; tree[y].months[m].weeks[w].count += 1;
+        for (const bucket of [tree[y], tree[y].months[m], tree[y].months[m].weeks[w]]) {
+          bucket.miles += miles; bucket.cost += cost; bucket.ded += ded;
+          bucket.earn += earn; bucket.dur += dur; bucket.count += 1;
+        }
+        tree[y].months[m].weeks[w].shifts.push(s);
       }
       return tree;
     }
@@ -668,12 +889,21 @@
           <div class="nav-card" id="openHistoryCard">
             <div>
               <div class="nav-card-title">History</div>
-              <div class="nav-card-sub">View Year → Month → Week mileage & cost</div>
+              <div class="nav-card-sub">Year → Month → Week stats & route replay</div>
+            </div>
+            <div class="nav-arrow">›</div>
+          </div>
+
+          <div class="nav-card" id="openManualCard">
+            <div>
+              <div class="nav-card-title">+ Add Manual Shift</div>
+              <div class="nav-card-sub">Log a past date, miles, and earnings</div>
             </div>
             <div class="nav-arrow">›</div>
           </div>
 
           <div class="divider"></div>
+          <div class="section-label">Vehicle & Tax Rates</div>
 
           <div class="field">
             <label>Fuel Price ($ / gallon)</label>
@@ -684,13 +914,25 @@
             <input id="inpMpg" type="number" step="0.1" value="${settings.mpg}" />
           </div>
           <div class="field">
-            <label>IRS Mileage Rate ($ / mile)</label>
-            <input id="inpIrs" type="number" step="0.01" value="${settings.irsRate}" />
+            <label>IRS Mileage Rate ($ / mile) — 0.76 (2026) / 0.765 (2027)</label>
+            <input id="inpIrs" type="number" step="0.001" value="${settings.irsRate}" />
           </div>
           <button id="saveSettingsBtn" class="btn btn-start" style="width:100%;">Save Settings</button>
+
+          <div class="divider"></div>
+          <div class="section-label">Backup & Export</div>
+          <div class="btn-row">
+            <button id="btnExportCsv" class="btn btn-sec" style="padding:11px;">Export CSV</button>
+            <button id="btnBackupJson" class="btn btn-sec" style="padding:11px;">Backup JSON</button>
+          </div>
+          <button id="btnRestoreJson" class="btn btn-sec" style="width:100%; margin-top:8px; padding:11px;">Restore JSON Backup</button>
         `;
 
         document.getElementById('openHistoryCard').onclick = () => pushView({ view: 'years' });
+        document.getElementById('openManualCard').onclick = () => pushView({ view: 'manual' });
+        document.getElementById('btnExportCsv').onclick = exportCSV;
+        document.getElementById('btnBackupJson').onclick = exportJSONBackup;
+        document.getElementById('btnRestoreJson').onclick = () => restoreInput.click();
         document.getElementById('saveSettingsBtn').onclick = () => {
           settings = {
             gasPrice: parseFloat(document.getElementById('inpGas').value) || DEFAULT_SETTINGS.gasPrice,
@@ -702,6 +944,51 @@
           const btn = document.getElementById('saveSettingsBtn');
           btn.textContent = 'Saved ✓';
           setTimeout(() => { btn.textContent = 'Save Settings'; }, 1200);
+        };
+        return;
+      }
+
+      if (current.view === 'manual') {
+        modalTitle.textContent = 'Add Manual Shift';
+        const today = new Date().toISOString().slice(0, 10);
+        modalBody.innerHTML = `
+          <div class="field">
+            <label>Date</label>
+            <input id="manDate" type="date" value="${today}" />
+          </div>
+          <div class="field">
+            <label>Miles Driven</label>
+            <input id="manMiles" type="number" step="0.01" placeholder="e.g. 64.5" />
+          </div>
+          <div class="field">
+            <label>Gross Earnings ($)</label>
+            <input id="manEarn" type="number" step="0.01" placeholder="e.g. 110.00" />
+          </div>
+          <button id="saveManualBtn" class="btn btn-start" style="width:100%;">Save Shift</button>
+        `;
+        document.getElementById('saveManualBtn').onclick = () => {
+          const dateStr = document.getElementById('manDate').value || today;
+          const miles = parseFloat(document.getElementById('manMiles').value) || 0;
+          if (miles <= 0) { alert('Enter miles greater than 0.'); return; }
+          const earn = parseFloat(document.getElementById('manEarn').value) || 0;
+          const rate = Number(settings.irsRate) || DEFAULT_SETTINGS.irsRate;
+          const ts = new Date(dateStr + 'T12:00:00').getTime();
+          const shifts = loadShifts();
+          shifts.push({
+            id: String(Date.now()),
+            date: dateStr,
+            timestamp: ts,
+            miles: Number(miles.toFixed(2)),
+            fuelCost: Number(fuelCostForMiles(miles).toFixed(2)),
+            deduction: Number((miles * rate).toFixed(2)),
+            irsRate: rate,
+            earnings: Number(earn.toFixed(2)),
+            durationMs: 0,
+            points: []
+          });
+          saveShifts(shifts);
+          viewStack = [{ view: 'settings' }, { view: 'years' }];
+          renderView();
         };
         return;
       }
@@ -719,12 +1006,14 @@
           <div class="nav-card" data-year="${y}">
             <div>
               <div class="nav-card-title">${y}</div>
-              <div class="nav-card-sub">${tree[y].miles.toFixed(2)} mi · $${tree[y].cost.toFixed(2)} fuel · ${tree[y].count} shift${tree[y].count === 1 ? '' : 's'}</div>
+              <div class="nav-card-sub">
+                ${tree[y].miles.toFixed(2)} mi · $${tree[y].cost.toFixed(2)} fuel · $${tree[y].ded.toFixed(2)} ded.<br/>
+                $${tree[y].earn.toFixed(2)} gross · $${(tree[y].earn - tree[y].cost).toFixed(2)} net · ${tree[y].count} shift${tree[y].count === 1 ? '' : 's'}
+              </div>
             </div>
             <div class="nav-arrow">›</div>
           </div>
         `).join('');
-
         modalBody.querySelectorAll('[data-year]').forEach(el => {
           el.onclick = () => pushView({ view: 'months', year: Number(el.dataset.year) });
         });
@@ -740,12 +1029,14 @@
           <div class="nav-card" data-month="${m}">
             <div>
               <div class="nav-card-title">${MONTH_NAMES[m]}</div>
-              <div class="nav-card-sub">${monthsObj[m].miles.toFixed(2)} mi · $${monthsObj[m].cost.toFixed(2)} fuel · ${monthsObj[m].count} shift${monthsObj[m].count === 1 ? '' : 's'}</div>
+              <div class="nav-card-sub">
+                ${monthsObj[m].miles.toFixed(2)} mi · $${monthsObj[m].cost.toFixed(2)} fuel · $${monthsObj[m].ded.toFixed(2)} ded.<br/>
+                $${monthsObj[m].earn.toFixed(2)} gross · $${(monthsObj[m].earn - monthsObj[m].cost).toFixed(2)} net · ${monthsObj[m].count} shift${monthsObj[m].count === 1 ? '' : 's'}
+              </div>
             </div>
             <div class="nav-arrow">›</div>
           </div>
         `).join('');
-
         modalBody.querySelectorAll('[data-month]').forEach(el => {
           el.onclick = () => pushView({ view: 'weeks', year: y, month: Number(el.dataset.month) });
         });
@@ -761,6 +1052,21 @@
 
         modalBody.innerHTML = `<div class="breadcrumb">Settings › History › ${y} › ${MONTH_NAMES[m]}</div>` + weeks.map(w => {
           const data = weeksObj[w];
+          const net = data.earn - data.cost;
+          const hrs = data.dur / 3600000;
+          const perHr = hrs > 0 ? `$${(data.earn / hrs).toFixed(2)}` : '—';
+          const shiftRows = data.shifts.sort((a,b) => (b.timestamp||0)-(a.timestamp||0)).map(s => `
+            <div class="shift-row" data-shift-id="${s.id}">
+              <div>
+                <strong>${s.date}</strong> · ${Number(s.miles).toFixed(2)} mi
+                <div class="shift-meta">$${Number(s.fuelCost).toFixed(2)} fuel · $${Number(s.earnings||0).toFixed(2)} gross</div>
+              </div>
+              <div style="color:${s.points && s.points.length > 1 ? '#38bdf8' : '#8ea0b5'}; font-weight:600;">
+                ${s.points && s.points.length > 1 ? 'Replay ›' : 'Manual'}
+              </div>
+            </div>
+          `).join('');
+
           return `
             <div class="week-card">
               <div class="week-head">
@@ -768,27 +1074,31 @@
                 <div class="week-range">${getWeekRangeLabel(y, m, w)}</div>
               </div>
               <div class="week-stats">
-                <div class="week-pill">
-                  <span>Mileage</span>
-                  <strong>${data.miles.toFixed(2)} mi</strong>
-                </div>
-                <div class="week-pill">
-                  <span>Fuel Cost</span>
-                  <strong>$${data.cost.toFixed(2)}</strong>
-                </div>
-                <div class="week-pill">
-                  <span>Shifts</span>
-                  <strong>${data.count}</strong>
-                </div>
+                <div class="week-pill"><span>Mileage</span><strong>${data.miles.toFixed(2)} mi</strong></div>
+                <div class="week-pill"><span>Fuel Cost</span><strong>$${data.cost.toFixed(2)}</strong></div>
+                <div class="week-pill"><span>Deduction</span><strong>$${data.ded.toFixed(2)}</strong></div>
+                <div class="week-pill"><span>Earnings</span><strong>$${data.earn.toFixed(2)}</strong></div>
+                <div class="week-pill"><span>Net Profit</span><strong class="green-text">$${net.toFixed(2)}</strong></div>
+                <div class="week-pill"><span>Gross / hr</span><strong>${perHr}</strong></div>
               </div>
+              <div class="shift-list">${shiftRows}</div>
             </div>
           `;
         }).join('');
+
+        modalBody.querySelectorAll('[data-shift-id]').forEach(el => {
+          el.onclick = () => {
+            const id = el.dataset.shiftId;
+            const found = loadShifts().find(s => String(s.id) === String(id));
+            if (found) replayShiftOnMap(found);
+          };
+        });
       }
     }
 
     renderControls();
     updateLiveUI();
+    restoreActiveShiftIfAny();
   </script>
 </body>
 </html>
