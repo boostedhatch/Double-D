@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>RouteLedger</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --text: #eef2f7;
+      --muted: #9aa6b8;
+      --accent: #22c55e;
+      --warn: #f59e0b;
+      --stop: #ef4444;
+      --border: #243044;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      z-index: 500;
+    }
+    .state-badge {
+      font-weight: 700;
+      font-size: 0.95rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1d293b;
+      border: 1px solid var(--border);
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 8px 10px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+    }
+    .metric {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    .metric span { display: block; color: var(--muted); font-size: 0.7rem; }
+    .metric strong { font-size: 0.95rem; }
+    #map { flex: 1; width: 100%; }
+    .drawer {
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 10px 12px 14px;
+      display: grid;
+      gap: 8px;
+    }
+    .inputs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    label { font-size: 0.72rem; color: var(--muted); display: grid; gap: 3px; }
+    input {
+      width: 100%;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-weight: 700;
+      font-size: 1rem;
+      color: #07110a;
+      background: var(--accent);
+      cursor: pointer;
+    }
+    button.paused { background: var(--warn); color: #161103; }
+    button.stop-btn {
+      background: var(--stop);
+      color: #fff;
+      padding: 14px 16px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>RouteLedger</strong> <span id="gpsStatus" style="color:var(--muted);font-size:0.8rem;">Idle</span></div>
+    <div class="state-badge" id="stateBadge">State: --</div>
+  </header>
+
+  <section class="metrics">
+    <div class="metric"><span>Miles</span><strong id="milesOut">0.00</strong></div>
+    <div class="metric"><span>Time</span><strong id="timeOut">00:00:00</strong></div>
+    <div class="metric"><span>Fuel Cost</span><strong id="fuelOut">$0.00</strong></div>
+    <div class="metric"><span>Net Profit</span><strong id="netOut">$0.00</strong></div>
+  </section>
+
+  <div id="map"></div>
+
+  <section class="drawer">
+    <div class="inputs">
+      <label>Gas ($/gal)<input id="gasPrice" type="number" step="0.01" value="3.10" /></label>
+      <label>Vehicle MPG<input id="mpg" type="number" step="0.1" value="28" /></label>
+      <label>Earnings ($)<input id="earnings" type="number" step="0.01" value="0" /></label>
+    </div>
+    <div class="summary-row">
+      <span id="fuelUsedOut">Fuel used: 0.00 gal</span>
+      <span id="rateOut">$/mi: $0.00 · $/hr: $0.00</span>
+    </div>
+    <div class="controls">
+      <button id="primaryBtn" type="button">Start Shift</button>
+      <button id="stopBtn" class="stop-btn" type="button" disabled>Stop</button>
+    </div>
+  </section>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module">
+    const STORAGE_KEY = 'routeledger_state_v1';
+    const map = L.map('map', { zoomControl: false }).setView([33.0185, -80.1756], 13);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19
+    }).addTo(map);
+
+    const routeLine = L.polyline([], { color: '#22c55e', weight: 4 }).addTo(map);
+    let marker = null;
+
+    let state = {
+      status: 'idle', // idle | running | paused
+      points: [],
+      miles: 0,
+      elapsedSec: 0,
+      lastStateName: '--'
+    };
+    let webWatchId = null;
+    let timerInterval = null;
+    let lastStateLookup = 0;
+
+    const el = (id) => document.getElementById(id);
+
+    function haversineMiles(a, b) {
+      const R = 3958.8;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(b.lat - a.lat);
+      const dLon = toRad(b.lng - a.lng);
+      const s = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(s));
+    }
+
+    async function updateStateBadge(lat, lng) {
+      const now = Date.now();
+      if (now - lastStateLookup < 60000) return;
+      lastStateLookup = now;
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=5`);
+        const data = await res.json();
+        const st = data?.address?.state || 'Unknown';
+        state.lastStateName = st;
+        el('stateBadge').textContent = `State: ${st}`;
+      } catch {
+        // Keep last detected state offline
+      }
+    }
+
+    function renderCalcs() {
+      const gas = Math.max(0, parseFloat(el('gasPrice').value) || 0);
+      const mpg = Math.max(0.1, parseFloat(el('mpg').value) || 1);
+      const earnings = Math.max(0, parseFloat(el('earnings').value) || 0);
+      const gal = state.miles / mpg;
+      const fuelCost = gal * gas;
+      const net = earnings - fuelCost;
+      const hours = state.elapsedSec / 3600;
+
+      el('milesOut').textContent = state.miles.toFixed(2);
+      el('fuelOut').textContent = `$${fuelCost.toFixed(2)}`;
+      el('netOut').textContent = `$${net.toFixed(2)}`;
+      el('fuelUsedOut').textContent = `Fuel used: ${gal.toFixed(2)} gal`;
+      el('rateOut').textContent =
+        `$/mi: $${(state.miles ? earnings / state.miles : 0).toFixed(2)} · $/hr: $${(hours ? earnings / hours : 0).toFixed(2)}`;
+
+      const h = String(Math.floor(state.elapsedSec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((state.elapsedSec % 3600) / 60)).padStart(2, '0');
+      const s = String(state.elapsedSec % 60).padStart(2, '0');
+      el('timeOut').textContent = `${h}:${m}:${s}`;
+    }
+
+    function persist() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        state,
+        gasPrice: el('gasPrice').value,
+        mpg: el('mpg').value,
+        earnings: el('earnings').value
+      }));
+    }
+
+    function onLocation(lat, lng, accuracy = 999) {
+      if (state.status !== 'running') return;
+      if (accuracy > 60) return; // filter noisy jumps
+      const pt = { lat, lng, t: Date.now() };
+      const prev = state.points[state.points.length - 1];
+      if (prev) {
+        const d = haversineMiles(prev, pt);
+        if (d > 0.003) state.miles += d;
+      }
+      state.points.push(pt);
+      routeLine.setLatLngs(state.points.map((p) => [p.lat, p.lng]));
+      if (!marker) marker = L.circleMarker([lat, lng], { radius: 7, color: '#fff', fillColor: '#22c55e', fillOpacity: 1 }).addTo(map);
+      else marker.setLatLng([lat, lng]);
+      map.panTo([lat, lng], { animate: true });
+      updateStateBadge(lat, lng);
+      renderCalcs();
+      persist();
+    }
+
+    async function startNativeOrWebGps() {
+      const capBg = window.Capacitor?.Plugins?.BackgroundGeolocation;
+      if (window.Capacitor?.isNativePlatform?.() && capBg?.start) {
+        el('gpsStatus').textContent = 'Background GPS';
+        await capBg.start({
+          backgroundTitle: 'RouteLedger Active',
+          backgroundMessage: 'Recording shift route & mileage',
+          distanceFilter: 15,
+          requestPermissions: true,
+          stale: false
+        }, (loc, err) => {
+          if (!err && loc) onLocation(loc.latitude, loc.longitude, loc.accuracy);
+        });
+        return;
+      }
+      el('gpsStatus').textContent = 'Browser GPS';
+      webWatchId = navigator.geolocation.watchPosition(
+        (pos) => onLocation(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+        (err) => { el('gpsStatus').textContent = `GPS err: ${err.code}`; },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+      );
+    }
+
+    async function stopGps() {
+      const capBg = window.Capacitor?.Plugins?.BackgroundGeolocation;
+      if (window.Capacitor?.isNativePlatform?.() && capBg?.stop) {
+        try { await capBg.stop(); } catch {}
+      }
+      if (webWatchId !== null) {
+        navigator.geolocation.clearWatch(webWatchId);
+        webWatchId = null;
+      }
+    }
+
+    function updateButtons() {
+      const btn = el('primaryBtn');
+      const stopBtn = el('stopBtn');
+      btn.classList.remove('paused');
+      if (state.status === 'idle') {
+        btn.textContent = 'Start Shift';
+        stopBtn.disabled = true;
+      } else if (state.status === 'running') {
+        btn.textContent = 'Pause Shift';
+        btn.classList.add('paused');
+        stopBtn.disabled = false;
+      } else {
+        btn.textContent = 'Resume Shift';
+        stopBtn.disabled = false;
+      }
+    }
+
+    el('primaryBtn').addEventListener('click', async () => {
+      if (state.status === 'idle' || state.status === 'paused') {
+        state.status = 'running';
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+          if (state.status === 'running') {
+            state.elapsedSec += 1;
+            renderCalcs();
+          }
+        }, 1000);
+        await startNativeOrWebGps();
+      } else {
+        state.status = 'paused';
+        clearInterval(timerInterval);
+        await stopGps();
+        el('gpsStatus').textContent = 'Paused';
+      }
+      updateButtons();
+      persist();
+    });
+
+    el('stopBtn').addEventListener('click', async () => {
+      state.status = 'idle';
+      clearInterval(timerInterval);
+      await stopGps();
+      el('gpsStatus').textContent = 'Saved';
+      updateButtons();
+      persist();
+    });
+
+    ['gasPrice', 'mpg', 'earnings'].forEach((id) => {
+      el(id).addEventListener('input', () => { renderCalcs(); persist(); });
+    });
+
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (saved) {
+      state = { ...state, ...saved.state, status: 'idle' };
+      if (saved.gasPrice) el('gasPrice').value = saved.gasPrice;
+      if (saved.mpg) el('mpg').value = saved.mpg;
+      if (saved.earnings) el('earnings').value = saved.earnings;
+      if (state.lastStateName) el('stateBadge').textContent = `State: ${state.lastStateName}`;
+      routeLine.setLatLngs(state.points.map((p) => [p.lat, p.lng]));
+      if (state.points.length) {
+        const last = state.points[state.points.length - 1];
+        map.setView([last.lat, last.lng], 14);
+      }
+    }
+    updateButtons();
+    renderCalcs();
+  </script>
+</body>
+</html>
