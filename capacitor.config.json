@@ -1,0 +1,11 @@
+{
+  "appId": "com.boostedhatch.routeledger",
+  "appName": "RouteLedger",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "useLegacyBridge": true
+  }
+}
