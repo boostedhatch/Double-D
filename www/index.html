@@ -104,7 +104,6 @@
       white-space: nowrap;
     }
 
-    /* Quick-access Bills Dropdown */
     .bills-dropdown {
       display: none;
       position: fixed;
@@ -137,18 +136,8 @@
       margin-bottom: 8px;
       cursor: pointer;
     }
-    .bill-dd-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
-      font-weight: 700;
-    }
-    .bill-dd-sub {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 3px;
-    }
+    .bill-dd-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; }
+    .bill-dd-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
     .bill-dd-today {
       margin-top: 6px;
       font-size: 12px;
@@ -162,13 +151,9 @@
     .today-red { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
     .today-orange { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
     .today-green { background: rgba(34, 197, 94, 0.16); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); }
+    .today-queued { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
 
-    #map {
-      flex: 1;
-      width: 100%;
-      background: #0d1117;
-      z-index: 1;
-    }
+    #map { flex: 1; width: 100%; background: #0d1117; z-index: 1; }
 
     .replay-banner {
       display: none;
@@ -201,13 +186,7 @@
       margin-bottom: 12px;
     }
 
-    .stat {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 8px;
-    }
-
+    .stat { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 8px; }
     .stat-label { font-size: 10px; color: var(--muted); margin-bottom: 3px; }
     .stat-value { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
     .stat-value.warn { color: #fbbf24; }
@@ -242,7 +221,7 @@
 
     .modal {
       width: 100%;
-      max-width: 640px;
+      max-width: 680px;
       height: 88dvh;
       background: var(--panel);
       border-top: 1px solid var(--border);
@@ -251,7 +230,6 @@
       flex-direction: column;
       overflow: hidden;
     }
-
     .modal-sm { height: auto; max-height: 88dvh; }
 
     .modal-header {
@@ -262,29 +240,12 @@
       border-bottom: 1px solid var(--border);
       background: var(--panel-2);
     }
-
-    .modal-title {
-      font-size: 16px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .modal-body {
-      flex: 1;
-      overflow-y: auto;
-      padding: 14px 16px 32px;
-    }
+    .modal-title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .modal-body { flex: 1; overflow-y: auto; padding: 14px 16px 32px; }
 
     .field { margin-bottom: 12px; }
-    .field label {
-      display: block;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 5px;
-    }
-    .field input, .field textarea {
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    .field input {
       width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
@@ -306,30 +267,16 @@
       justify-content: space-between;
       cursor: pointer;
     }
-    .nav-card:active { opacity: 0.85; }
     .nav-card-title { font-size: 16px; font-weight: 700; }
     .nav-card-sub { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
     .nav-arrow { color: var(--muted); font-size: 18px; font-weight: 700; }
 
-    /* Collapsible Accordion Tree */
-    .acc-block {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      margin-bottom: 10px;
-      overflow: hidden;
-    }
+    /* Accordion Tree */
+    .acc-block { background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
     .acc-block.week { background: #141b25; border-color: #263244; border-radius: 12px; margin-bottom: 8px; }
     .acc-block.day { background: var(--bg); border-color: #1f2a38; border-radius: 10px; margin-bottom: 6px; }
 
-    .acc-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 13px;
-      cursor: pointer;
-      user-select: none;
-    }
+    .acc-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 13px; cursor: pointer; user-select: none; }
     .acc-head-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
     .acc-chevron { font-size: 14px; color: var(--info); width: 16px; text-align: center; flex-shrink: 0; }
     .acc-title { font-size: 14px; font-weight: 700; }
@@ -338,19 +285,8 @@
     .acc-body { display: none; padding: 0 10px 10px 10px; border-top: 1px solid rgba(255,255,255,0.06); }
     .acc-block.open > .acc-body { display: block; padding-top: 10px; }
 
-    .mini-stats {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 5px;
-      margin-bottom: 8px;
-    }
-    .mini-pill {
-      background: rgba(255,255,255,0.03);
-      border: 1px solid rgba(255,255,255,0.07);
-      border-radius: 8px;
-      padding: 6px 5px;
-      text-align: center;
-    }
+    .mini-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
+    .mini-pill { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-radius: 8px; padding: 6px 5px; text-align: center; }
     .mini-pill span { display: block; font-size: 9px; color: var(--muted); margin-bottom: 2px; }
     .mini-pill strong { font-size: 11px; font-variant-numeric: tabular-nums; }
     .green-text { color: #4ade80; }
@@ -376,32 +312,28 @@
     .shift-row strong { font-size: 13px; }
     .shift-meta { color: var(--muted); font-size: 11px; margin-top: 2px; line-height: 1.35; }
 
-    /* Calendar Grid */
-    .cal-nav {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-    .cal-grid {
+    /* Calendar Grid + End-of-Week Summary Column */
+    .cal-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .cal-table { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+    .cal-row {
       display: grid;
-      grid-template-columns: repeat(7, 1fr);
+      grid-template-columns: repeat(7, minmax(0, 1fr)) 68px;
       gap: 4px;
-      margin-bottom: 14px;
+      align-items: stretch;
     }
     .cal-dow {
       text-align: center;
       font-size: 10px;
       color: var(--muted);
       font-weight: 700;
-      padding-bottom: 4px;
+      padding-bottom: 2px;
     }
     .cal-cell {
       background: var(--panel-2);
       border: 1px solid var(--border);
-      border-radius: 9px;
-      min-height: 46px;
-      padding: 4px;
+      border-radius: 8px;
+      min-height: 44px;
+      padding: 4px 2px;
       text-align: center;
       cursor: pointer;
       display: flex;
@@ -413,78 +345,60 @@
     .cal-cell.empty { background: transparent; border-color: transparent; cursor: default; }
     .cal-cell.today { border-color: var(--info); }
     .cal-cell.selected { background: #1e2d40; border-color: var(--accent); }
-    .cal-day-num { font-size: 12px; font-weight: 700; }
-    .cal-dots { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
-    .c-dot { width: 6px; height: 6px; border-radius: 999px; }
+    .cal-day-num { font-size: 11px; font-weight: 700; }
+    .cal-dots { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; }
+    .c-dot { width: 5px; height: 5px; border-radius: 999px; }
 
-    .item-card {
+    .cal-wk-sum {
+      background: #10161f;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 10px;
+      line-height: 1.25;
+      font-variant-numeric: tabular-nums;
+    }
+    .cal-wk-total { font-weight: 700; }
+    .cal-wk-rem { font-weight: 700; margin-top: 2px; }
+
+    /* Quick-Fill Bill Name Chips */
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .name-chip {
       background: var(--panel-2);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      margin-bottom: 8px;
-      font-size: 13px;
+      color: var(--info);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
     }
-    .item-card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
+    .name-chip:active { opacity: 0.8; }
 
-    /* End-of-Shift Bill Allocation Rows */
-    .alloc-list {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      margin-bottom: 12px;
-      max-height: 220px;
-      overflow-y: auto;
-    }
-    .alloc-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 7px 0;
-      border-bottom: 1px solid rgba(255,255,255,0.06);
-    }
+    .item-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; font-size: 13px; }
+    .item-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+    .alloc-list { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 12px; max-height: 220px; overflow-y: auto; }
+    .alloc-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
     .alloc-row:last-child { border-bottom: none; }
     .alloc-info { min-width: 0; flex: 1; }
     .alloc-name { font-size: 13px; font-weight: 700; }
     .alloc-sub { font-size: 11px; color: var(--muted); }
-    .alloc-input {
-      width: 92px;
-      padding: 7px 8px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-      color: var(--text);
-      font-size: 13px;
-      text-align: right;
-    }
-    .alloc-summary {
-      font-size: 12px;
-      font-weight: 600;
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 12px;
-      padding: 0 2px;
-    }
+    .alloc-input { width: 92px; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 13px; text-align: right; }
+    .alloc-summary { font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; margin-bottom: 12px; padding: 0 2px; }
 
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-    .summary-box {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      margin-bottom: 12px;
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-      text-align: center;
-    }
+    .summary-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
     .summary-box span { display: block; font-size: 10px; color: var(--muted); }
     .summary-box strong { font-size: 13px; }
 
@@ -509,7 +423,6 @@
       </div>
     </div>
 
-    <!-- Quick-Access Color-Coded Bills Dropdown -->
     <div id="billsDropdown" class="bills-dropdown">
       <div class="dd-header">
         <span id="billsDdTitle">This Month's Bills</span>
@@ -527,24 +440,11 @@
 
     <div class="sheet">
       <div class="stats-grid">
-        <div class="stat">
-          <div class="stat-label">Miles</div>
-          <div id="liveMiles" class="stat-value">0.00</div>
-        </div>
-        <div class="stat">
-          <div class="stat-label">Fuel Cost</div>
-          <div id="liveCost" class="stat-value">$0.00</div>
-        </div>
-        <div class="stat">
-          <div class="stat-label">Active</div>
-          <div id="liveTime" class="stat-value">00:00</div>
-        </div>
-        <div class="stat">
-          <div class="stat-label">Downtime</div>
-          <div id="liveDowntime" class="stat-value warn">00:00</div>
-        </div>
+        <div class="stat"><div class="stat-label">Miles</div><div id="liveMiles" class="stat-value">0.00</div></div>
+        <div class="stat"><div class="stat-label">Fuel Cost</div><div id="liveCost" class="stat-value">$0.00</div></div>
+        <div class="stat"><div class="stat-label">Active</div><div id="liveTime" class="stat-value">00:00</div></div>
+        <div class="stat"><div class="stat-label">Downtime</div><div id="liveDowntime" class="stat-value warn">00:00</div></div>
       </div>
-
       <div id="controls" class="controls">
         <button id="startBtn" class="btn btn-start">Start Shift</button>
       </div>
@@ -583,14 +483,12 @@
           <label>Gross Earnings ($) — enter what you made this shift</label>
           <input id="finEarnings" type="number" step="0.01" placeholder="e.g. 60.00" />
         </div>
-
         <div class="section-label">Where should this money go?</div>
         <div id="finAllocList" class="alloc-list"></div>
         <div class="alloc-summary">
           <span>Assigned: <strong id="allocAssigned">$0.00</strong></span>
           <span>Unassigned: <strong id="allocRemaining">$0.00</strong></span>
         </div>
-
         <div class="btn-row">
           <button id="discardShiftBtn" class="btn btn-sec" style="color:#f87171; border-color:rgba(239,68,68,0.4);">Don't Save</button>
           <button id="confirmSaveShiftBtn" class="btn btn-start">Save to History</button>
@@ -602,21 +500,20 @@
   <input id="restoreFileInput" type="file" accept=".json,application/json" style="display:none;" />
 
   <script>
-    const SETTINGS_KEY = 'routeledger_settings_v1';
-    const SHIFTS_KEY   = 'routeledger_shifts_v1';
-    const ACTIVE_KEY   = 'routeledger_active_shift_v1';
-    const BILLS_KEY    = 'routeledger_bills_v1';
-    const NOTES_KEY    = 'routeledger_notes_v1';
+    const SETTINGS_KEY   = 'routeledger_settings_v1';
+    const SHIFTS_KEY     = 'routeledger_shifts_v1';
+    const ACTIVE_KEY     = 'routeledger_active_shift_v1';
+    const BILLS_KEY      = 'routeledger_bills_v1';
+    const BILL_NAMES_KEY = 'routeledger_bill_names_v1';
+    const NOTES_KEY      = 'routeledger_notes_v1';
 
     const DEFAULT_SETTINGS = { gasPrice: 3.15, mpg: 30, irsRate: 0.76 };
     const ROUTE_COLORS = ['#22c55e','#38bdf8','#f59e0b','#e879f9','#2dd4bf','#fb7185','#a78bfa','#a3e635'];
     const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
     function loadJSON(key, fallback) {
-      try {
-        const val = JSON.parse(localStorage.getItem(key));
-        return val !== null && val !== undefined ? val : fallback;
-      } catch { return fallback; }
+      try { const v = JSON.parse(localStorage.getItem(key)); return v !== null && v !== undefined ? v : fallback; }
+      catch { return fallback; }
     }
     function loadSettings() { return { ...DEFAULT_SETTINGS, ...(loadJSON(SETTINGS_KEY, {})) }; }
     function saveSettings(s) { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); }
@@ -624,6 +521,15 @@
     function saveShifts(list) { localStorage.setItem(SHIFTS_KEY, JSON.stringify(list)); }
     function loadBills() { const v = loadJSON(BILLS_KEY, []); return Array.isArray(v) ? v : []; }
     function saveBills(list) { localStorage.setItem(BILLS_KEY, JSON.stringify(list)); }
+    function loadBillNames() { const v = loadJSON(BILL_NAMES_KEY, []); return Array.isArray(v) ? v : []; }
+    function saveBillName(name) {
+      const clean = name.trim();
+      if (!clean) return;
+      const existing = loadBillNames();
+      const filtered = existing.filter(n => n.toLowerCase() !== clean.toLowerCase());
+      filtered.unshift(clean);
+      localStorage.setItem(BILL_NAMES_KEY, JSON.stringify(filtered.slice(0, 20)));
+    }
     function loadNotes() { const v = loadJSON(NOTES_KEY, []); return Array.isArray(v) ? v : []; }
     function saveNotes(list) { localStorage.setItem(NOTES_KEY, JSON.stringify(list)); }
 
@@ -631,44 +537,57 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
-    // ---------- Bill Rollover Math ----------
-    function getBillStats(bill, todayKey = getLocalDateKey(new Date())) {
-      const total = Number(bill.amount) || 0;
-      const payments = Array.isArray(bill.payments) ? bill.payments : [];
-      const paidTotal = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-      const paidToday = payments.filter(p => p.date === todayKey).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-      const paidBeforeToday = Math.max(0, paidTotal - paidToday);
-      const remainingTotal = Math.max(0, total - paidTotal);
+    // ---------- Bill Queuing & Rollover Math ----------
+    function computeBillStatuses(allBills, todayKey = getLocalDateKey(new Date())) {
+      const sorted = allBills.slice().sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
+      const activeByName = new Map();
+      const map = new Map();
 
-      const dueDate = new Date(bill.dueDate + 'T00:00:00');
-      const todayDate = new Date(todayKey + 'T00:00:00');
-      const rawDaysLeft = Math.round((dueDate - todayDate) / 86400000) + 1; // inclusive of today
-      const daysLeftInclusive = Math.max(1, rawDaysLeft);
+      for (const bill of sorted) {
+        const keyName = (bill.name || '').trim().toLowerCase();
+        const total = Number(bill.amount) || 0;
+        const payments = Array.isArray(bill.payments) ? bill.payments : [];
+        const paidTotal = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+        const paidToday = payments.filter(p => p.date === todayKey).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+        const paidBeforeToday = Math.max(0, paidTotal - paidToday);
+        const remainingTotal = Math.max(0, total - paidTotal);
 
-      // Daily required starting today (rollover math):
-      // remaining balance BEFORE today's payments divided by days left including today
-      const remainingAtStartOfToday = Math.max(0, total - paidBeforeToday);
-      const dailyRequiredToday = remainingTotal <= 0 ? 0 : (remainingAtStartOfToday / daysLeftInclusive);
-      const remainingToday = Math.max(0, Math.min(remainingTotal, dailyRequiredToday - paidToday));
+        const prevActive = activeByName.get(keyName);
+        let queuedBehind = null;
+        if (prevActive) {
+          const prevDuePassed = prevActive.dueDate < todayKey;
+          const prevPaidOff = prevActive.remainingTotal <= 0.009;
+          if (!prevDuePassed && !prevPaidOff) {
+            queuedBehind = prevActive.dueDate;
+          }
+        }
 
-      let statusClass = 'today-red';
-      if (remainingToday <= 0.009 || remainingTotal <= 0.009) {
-        statusClass = 'today-green';
-      } else if (paidToday > 0) {
-        statusClass = 'today-orange';
+        const dueDate = new Date(bill.dueDate + 'T00:00:00');
+        const todayDate = new Date(todayKey + 'T00:00:00');
+        const rawDaysLeft = Math.round((dueDate - todayDate) / 86400000) + 1;
+        const daysLeftInclusive = Math.max(1, rawDaysLeft);
+
+        const remainingAtStartOfToday = Math.max(0, total - paidBeforeToday);
+        const dailyRequiredToday = (queuedBehind || remainingTotal <= 0) ? 0 : (remainingAtStartOfToday / daysLeftInclusive);
+        const remainingToday = queuedBehind ? 0 : Math.max(0, Math.min(remainingTotal, dailyRequiredToday - paidToday));
+
+        let statusClass = 'today-red';
+        if (queuedBehind) statusClass = 'today-queued';
+        else if (remainingTotal <= 0.009 || remainingToday <= 0.009) statusClass = 'today-green';
+        else if (paidToday > 0) statusClass = 'today-orange';
+
+        const info = {
+          total, paidTotal, paidToday, remainingTotal,
+          daysLeftInclusive, queuedBehind,
+          dailyRequiredToday, remainingToday, statusClass
+        };
+        map.set(bill.id, info);
+
+        if (!queuedBehind) {
+          activeByName.set(keyName, { dueDate: bill.dueDate, remainingTotal });
+        }
       }
-
-      return {
-        total,
-        paidTotal,
-        paidToday,
-        remainingTotal,
-        daysLeftInclusive,
-        isPastDue: rawDaysLeft < 1 && remainingTotal > 0,
-        dailyRequiredToday,
-        remainingToday,
-        statusClass
-      };
+      return map;
     }
 
     function getCurrentMonthBills() {
@@ -687,31 +606,30 @@
     function renderBillsDropdown() {
       const now = new Date();
       document.getElementById('billsDdTitle').textContent = `${MONTH_NAMES[now.getMonth()]} Bills`;
+      const allBills = loadBills();
+      const statusMap = computeBillStatuses(allBills);
       const bills = getCurrentMonthBills();
+
       if (bills.length === 0) {
-        billsDdList.innerHTML = `<div class="empty" style="padding:18px 6px;">No bills added for ${MONTH_NAMES[now.getMonth()]}.<br/>Tap <strong>📅 Calendar</strong> to add one.</div>`;
+        billsDdList.innerHTML = `<div class="empty" style="padding:18px 6px;">No bills added for ${MONTH_NAMES[now.getMonth()]}.<br/>Tap <strong>📅</strong> to add one.</div>`;
         return;
       }
+
       billsDdList.innerHTML = bills.map(b => {
-        const st = getBillStats(b);
-        const todayLabel = st.remainingTotal <= 0.009
-          ? 'Paid off ✓'
-          : st.remainingToday <= 0.009
-            ? 'Today: $0.00 left ✓'
-            : `Need today: $${st.remainingToday.toFixed(2)}`;
+        const st = statusMap.get(b.id);
+        const todayLabel = st.queuedBehind
+          ? `Queued until ${st.queuedBehind} passes`
+          : st.remainingTotal <= 0.009
+            ? 'Paid off ✓'
+            : st.remainingToday <= 0.009
+              ? 'Today: $0.00 left ✓'
+              : `Need today: $${st.remainingToday.toFixed(2)}`;
+        const rightTxt = st.queuedBehind ? 'Queued' : (st.paidToday > 0 ? `$${st.paidToday.toFixed(2)} today` : 'Untouched today');
         return `
           <div class="bill-dd-item" data-jump-date="${b.dueDate}">
-            <div class="bill-dd-top">
-              <span>${b.name}</span>
-              <span>$${st.total.toFixed(2)}</span>
-            </div>
-            <div class="bill-dd-sub">
-              Due ${b.dueDate} · Paid so far: <strong>$${st.paidTotal.toFixed(2)}</strong> · Left: $${st.remainingTotal.toFixed(2)}
-            </div>
-            <div class="bill-dd-today ${st.statusClass}">
-              <span>${todayLabel}</span>
-              <span>${st.paidToday > 0 ? `$${st.paidToday.toFixed(2)} today` : 'Untouched today'}</span>
-            </div>
+            <div class="bill-dd-top"><span>${b.name}</span><span>$${st.total.toFixed(2)}</span></div>
+            <div class="bill-dd-sub">Due ${b.dueDate} · Paid: <strong>$${st.paidTotal.toFixed(2)}</strong> · Left: $${st.remainingTotal.toFixed(2)}</div>
+            <div class="bill-dd-today ${st.statusClass}"><span>${todayLabel}</span><span>${rightTxt}</span></div>
           </div>
         `;
       }).join('');
@@ -721,9 +639,7 @@
           billsDropdown.classList.remove('open');
           const dk = el.dataset.jumpDate;
           const d = new Date(dk + 'T12:00:00');
-          calYear = d.getFullYear();
-          calMonth = d.getMonth();
-          calSelectedDate = dk;
+          calYear = d.getFullYear(); calMonth = d.getMonth(); calSelectedDate = dk;
           viewStack = [{ view: 'calendar' }];
           renderView();
           modalBackdrop.classList.add('open');
@@ -731,28 +647,17 @@
       });
     }
 
-    billsDropdownBtn.onclick = (e) => {
-      e.stopPropagation();
-      renderBillsDropdown();
-      billsDropdown.classList.toggle('open');
-    };
-    document.getElementById('ddAddBillBtn').onclick = () => {
-      billsDropdown.classList.remove('open');
-      openCalendarModal();
-    };
+    billsDropdownBtn.onclick = (e) => { e.stopPropagation(); renderBillsDropdown(); billsDropdown.classList.toggle('open'); };
+    document.getElementById('ddAddBillBtn').onclick = () => { billsDropdown.classList.remove('open'); openCalendarModal(); };
     document.addEventListener('click', (e) => {
-      if (!billsDropdown.contains(e.target) && e.target !== billsDropdownBtn) {
-        billsDropdown.classList.remove('open');
-      }
+      if (!billsDropdown.contains(e.target) && e.target !== billsDropdownBtn) billsDropdown.classList.remove('open');
     });
 
     // ---------- Map Setup ----------
     const map = L.map('map', { zoomControl: false }).setView([33.0185, -80.1756], 13);
     const CARTO_KEY = (window.ROUTELEDGER_CONFIG && window.ROUTELEDGER_CONFIG.cartoKey) || '';
     L.tileLayer(`https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`, {
-      maxZoom: 19,
-      subdomains: 'abcd',
-      attribution: '&copy; OpenStreetMap &copy; CARTO'
+      maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO'
     }).addTo(map);
 
     function pickNextRouteColor() {
@@ -777,25 +682,15 @@
     }
     applyRouteColor(currentRouteColor);
     routeColorBtn.onclick = () => {
-      const next = ROUTE_COLORS[(ROUTE_COLORS.indexOf(currentRouteColor) + 1) % ROUTE_COLORS.length];
-      applyRouteColor(next);
+      applyRouteColor(ROUTE_COLORS[(ROUTE_COLORS.indexOf(currentRouteColor) + 1) % ROUTE_COLORS.length]);
       saveActiveShiftState();
     };
 
     // ---------- Shift State ----------
-    let state = 'idle';
-    let points = [];
-    let totalMiles = 0;
-    let startTimeMs = null;
-    let elapsedBeforePauseMs = 0;
-    let pauseStartMs = null;
-    let downtimeMs = 0;
-    let timerInterval = null;
-    let bgWatcherId = null;
-    let geoWatchId = null;
-    let settings = loadSettings();
-    let pendingDurationMs = 0;
-    let pendingDowntimeMs = 0;
+    let state = 'idle', points = [], totalMiles = 0;
+    let startTimeMs = null, elapsedBeforePauseMs = 0, pauseStartMs = null, downtimeMs = 0;
+    let timerInterval = null, bgWatcherId = null, geoWatchId = null;
+    let settings = loadSettings(), pendingDurationMs = 0, pendingDowntimeMs = 0;
 
     function saveActiveShiftState() {
       if (state === 'idle') { localStorage.removeItem(ACTIVE_KEY); return; }
@@ -815,31 +710,22 @@
     const replayText = document.getElementById('replayText');
 
     function haversineMiles(lat1, lon1, lat2, lon2) {
-      const R = 3958.7613;
-      const toRad = d => d * Math.PI / 180;
-      const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
-      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      const R = 3958.7613, toRad = d => d * Math.PI / 180;
+      const a = Math.sin(toRad(lat2 - lat1) / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(toRad(lon2 - lon1) / 2) ** 2;
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
     function fuelCostForMiles(miles) {
       const mpg = Number(settings.mpg) > 0 ? Number(settings.mpg) : 30;
-      const price = Number(settings.gasPrice) >= 0 ? Number(settings.gasPrice) : 0;
-      return (miles / mpg) * price;
+      return (miles / mpg) * (Number(settings.gasPrice) >= 0 ? Number(settings.gasPrice) : 0);
     }
     function formatDuration(ms) {
-      const totalSec = Math.floor(Math.max(0, ms) / 1000);
-      const h = Math.floor(totalSec / 3600);
-      const m = Math.floor((totalSec % 3600) / 60);
-      const s = totalSec % 60;
-      const pad = n => String(n).padStart(2, '0');
-      return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+      const sec = Math.floor(Math.max(0, ms) / 1000);
+      const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+      const p = n => String(n).padStart(2, '0');
+      return h > 0 ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
     }
-    function getCurrentActiveMs() {
-      return state === 'active' && startTimeMs ? elapsedBeforePauseMs + (Date.now() - startTimeMs) : elapsedBeforePauseMs;
-    }
-    function getCurrentDowntimeMs() {
-      return state === 'paused' && pauseStartMs ? downtimeMs + (Date.now() - pauseStartMs) : downtimeMs;
-    }
+    function getCurrentActiveMs() { return state === 'active' && startTimeMs ? elapsedBeforePauseMs + (Date.now() - startTimeMs) : elapsedBeforePauseMs; }
+    function getCurrentDowntimeMs() { return state === 'paused' && pauseStartMs ? downtimeMs + (Date.now() - pauseStartMs) : downtimeMs; }
     function updateLiveUI() {
       liveMilesEl.textContent = totalMiles.toFixed(2);
       liveCostEl.textContent = `$${fuelCostForMiles(totalMiles).toFixed(2)}`;
@@ -874,11 +760,8 @@
       }
       points.push([Number(lat.toFixed(6)), Number(lng.toFixed(6))]);
       routeLine.setLatLngs(points);
-      if (!currentMarker) {
-        currentMarker = L.circleMarker([lat, lng], { radius: 7, color: '#fff', weight: 2, fillColor: currentRouteColor, fillOpacity: 1 }).addTo(map);
-      } else {
-        currentMarker.setLatLng([lat, lng]);
-      }
+      if (!currentMarker) currentMarker = L.circleMarker([lat, lng], { radius: 7, color: '#fff', weight: 2, fillColor: currentRouteColor, fillOpacity: 1 }).addTo(map);
+      else currentMarker.setLatLng([lat, lng]);
       map.panTo([lat, lng]);
       saveActiveShiftState();
       updateLiveUI();
@@ -889,27 +772,21 @@
       const bgPlugin = cap && cap.Plugins && (cap.Plugins.BackgroundGeolocation || cap.Plugins.CapgoBackgroundGeolocation);
       if (bgPlugin && typeof bgPlugin.addWatcher === 'function') {
         try {
-          gpsBadge.textContent = 'Background GPS';
-          gpsBadge.className = 'badge active';
+          gpsBadge.textContent = 'Background GPS'; gpsBadge.className = 'badge active';
           bgWatcherId = await bgPlugin.addWatcher(
             { backgroundMessage: 'RouteLedger is tracking your driving shift.', backgroundTitle: 'RouteLedger Active', requestPermissions: true, stale: false, distanceFilter: 5 },
-            (location, error) => { if (!error && location) onNewPosition(location.latitude, location.longitude); }
+            (loc, err) => { if (!err && loc) onNewPosition(loc.latitude, loc.longitude); }
           );
           return;
-        } catch (e) { console.warn('BG GPS failed, falling back to browser GPS', e); }
+        } catch {}
       }
       if (navigator.geolocation) {
-        gpsBadge.textContent = 'Browser GPS';
-        gpsBadge.className = 'badge active';
+        gpsBadge.textContent = 'Browser GPS'; gpsBadge.className = 'badge active';
         geoWatchId = navigator.geolocation.watchPosition(
           pos => onNewPosition(pos.coords.latitude, pos.coords.longitude),
-          err => console.warn(err),
-          { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+          () => {}, { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
         );
-      } else {
-        gpsBadge.textContent = 'No GPS';
-        gpsBadge.className = 'badge';
-      }
+      } else { gpsBadge.textContent = 'No GPS'; gpsBadge.className = 'badge'; }
     }
 
     async function stopLocationTracking() {
@@ -923,69 +800,32 @@
     }
 
     async function startShift() {
-      clearReplay();
-      applyRouteColor(pickNextRouteColor());
-      state = 'active';
-      points = [];
-      totalMiles = 0;
-      elapsedBeforePauseMs = 0;
-      downtimeMs = 0;
-      pauseStartMs = null;
-      startTimeMs = Date.now();
-      routeLine.setLatLngs([]);
-      saveActiveShiftState();
-      renderControls();
-      updateLiveUI();
+      clearReplay(); applyRouteColor(pickNextRouteColor());
+      state = 'active'; points = []; totalMiles = 0; elapsedBeforePauseMs = 0; downtimeMs = 0; pauseStartMs = null; startTimeMs = Date.now();
+      routeLine.setLatLngs([]); saveActiveShiftState(); renderControls(); updateLiveUI();
       timerInterval = setInterval(() => { updateLiveUI(); saveActiveShiftState(); }, 1000);
       await startLocationTracking();
     }
-
     function pauseShift() {
       if (state !== 'active') return;
-      state = 'paused';
-      elapsedBeforePauseMs += Date.now() - startTimeMs;
-      startTimeMs = null;
-      pauseStartMs = Date.now();
-      gpsBadge.textContent = 'Downtime';
-      gpsBadge.className = 'badge paused';
-      saveActiveShiftState();
-      renderControls();
-      updateLiveUI();
+      state = 'paused'; elapsedBeforePauseMs += Date.now() - startTimeMs; startTimeMs = null; pauseStartMs = Date.now();
+      gpsBadge.textContent = 'Downtime'; gpsBadge.className = 'badge paused';
+      saveActiveShiftState(); renderControls(); updateLiveUI();
     }
-
     function resumeShift() {
       if (state !== 'paused') return;
-      state = 'active';
-      if (pauseStartMs) { downtimeMs += Date.now() - pauseStartMs; pauseStartMs = null; }
-      startTimeMs = Date.now();
-      gpsBadge.textContent = bgWatcherId ? 'Background GPS' : 'Browser GPS';
-      gpsBadge.className = 'badge active';
-      saveActiveShiftState();
-      renderControls();
-      updateLiveUI();
+      state = 'active'; if (pauseStartMs) { downtimeMs += Date.now() - pauseStartMs; pauseStartMs = null; } startTimeMs = Date.now();
+      gpsBadge.textContent = bgWatcherId ? 'Background GPS' : 'Browser GPS'; gpsBadge.className = 'badge active';
+      saveActiveShiftState(); renderControls(); updateLiveUI();
     }
-
     async function resetShiftToIdle(badgeText) {
-      await stopLocationTracking();
-      clearInterval(timerInterval);
-      timerInterval = null;
-      clearActiveShiftState();
-      state = 'idle';
-      startTimeMs = null;
-      elapsedBeforePauseMs = 0;
-      pauseStartMs = null;
-      downtimeMs = 0;
-      totalMiles = 0;
-      points = [];
-      routeLine.setLatLngs([]);
-      applyRouteColor(pickNextRouteColor());
-      gpsBadge.textContent = badgeText;
-      gpsBadge.className = 'badge';
-      renderControls();
-      updateLiveUI();
+      await stopLocationTracking(); clearInterval(timerInterval); timerInterval = null; clearActiveShiftState();
+      state = 'idle'; startTimeMs = null; elapsedBeforePauseMs = 0; pauseStartMs = null; downtimeMs = 0; totalMiles = 0; points = [];
+      routeLine.setLatLngs([]); applyRouteColor(pickNextRouteColor());
+      gpsBadge.textContent = badgeText; gpsBadge.className = 'badge'; renderControls(); updateLiveUI();
     }
 
-    // ---------- End-of-Shift Summary & Manual Bill Allocation ----------
+    // ---------- End-of-Shift Summary & Manual Allocation ----------
     const finishBackdrop = document.getElementById('finishBackdrop');
     const finEarningsInput = document.getElementById('finEarnings');
     const finAllocList = document.getElementById('finAllocList');
@@ -993,9 +833,7 @@
     function updateAllocationSummary() {
       const gross = Math.max(0, parseFloat(finEarningsInput.value) || 0);
       let assigned = 0;
-      finAllocList.querySelectorAll('.alloc-input').forEach(inp => {
-        assigned += Math.max(0, parseFloat(inp.value) || 0);
-      });
+      finAllocList.querySelectorAll('.alloc-input').forEach(inp => { assigned += Math.max(0, parseFloat(inp.value) || 0); });
       const rem = gross - assigned;
       document.getElementById('allocAssigned').textContent = `$${assigned.toFixed(2)}`;
       const remEl = document.getElementById('allocRemaining');
@@ -1012,16 +850,18 @@
       document.getElementById('finDowntime').textContent = formatDuration(pendingDowntimeMs);
       finEarningsInput.value = '';
 
+      const allBills = loadBills();
+      const statusMap = computeBillStatuses(allBills);
       const monthBills = getCurrentMonthBills();
+
       let rowsHtml = monthBills.map(b => {
-        const st = getBillStats(b);
-        const needTxt = st.remainingTotal <= 0.009 ? 'Paid off' : `Need $${st.remainingToday.toFixed(2)} today · Due ${b.dueDate.slice(5)}`;
+        const st = statusMap.get(b.id);
+        const needTxt = st.queuedBehind
+          ? `Queued until ${st.queuedBehind}`
+          : st.remainingTotal <= 0.009 ? 'Paid off' : `Need $${st.remainingToday.toFixed(2)} today · Due ${b.dueDate.slice(5)}`;
         return `
           <div class="alloc-row">
-            <div class="alloc-info">
-              <div class="alloc-name">${b.name}</div>
-              <div class="alloc-sub">${needTxt}</div>
-            </div>
+            <div class="alloc-info"><div class="alloc-name">${b.name}</div><div class="alloc-sub">${needTxt}</div></div>
             <input class="alloc-input" type="number" step="0.01" placeholder="0.00" data-alloc-type="bill" data-bill-id="${b.id}" />
           </div>
         `;
@@ -1029,10 +869,7 @@
 
       rowsHtml += `
         <div class="alloc-row">
-          <div class="alloc-info">
-            <div class="alloc-name">Personal</div>
-            <div class="alloc-sub">Keep for yourself / unassigned</div>
-          </div>
+          <div class="alloc-info"><div class="alloc-name">Personal</div><div class="alloc-sub">Keep for yourself / unassigned</div></div>
           <input class="alloc-input" type="number" step="0.01" placeholder="0.00" data-alloc-type="personal" />
         </div>
       `;
@@ -1045,7 +882,6 @@
     }
 
     document.getElementById('cancelFinishBtn').onclick = () => finishBackdrop.classList.remove('open');
-
     document.getElementById('discardShiftBtn').onclick = async () => {
       if (!confirm('Discard this shift without saving it to History?')) return;
       finishBackdrop.classList.remove('open');
@@ -1053,44 +889,30 @@
     };
 
     document.getElementById('confirmSaveShiftBtn').onclick = async () => {
-      const now = new Date();
-      const todayKey = getLocalDateKey(now);
+      const now = new Date(), todayKey = getLocalDateKey(now);
       const milesRounded = Number(totalMiles.toFixed(2));
       const irsRate = Number(settings.irsRate) || DEFAULT_SETTINGS.irsRate;
       const earningsVal = parseFloat(finEarningsInput.value);
       const earnings = Number.isFinite(earningsVal) && earningsVal >= 0 ? Number(earningsVal.toFixed(2)) : 0;
       const shiftId = String(now.getTime());
 
-      // Gather manual allocations
       const allocations = [];
       let assignedSum = 0;
       finAllocList.querySelectorAll('.alloc-input').forEach(inp => {
         const amt = Math.max(0, parseFloat(inp.value) || 0);
-        if (amt > 0) {
-          assignedSum += amt;
-          allocations.push({
-            type: inp.dataset.allocType,
-            billId: inp.dataset.billId || null,
-            amount: Number(amt.toFixed(2))
-          });
-        }
+        if (amt > 0) { assignedSum += amt; allocations.push({ type: inp.dataset.allocType, billId: inp.dataset.billId || null, amount: Number(amt.toFixed(2)) }); }
       });
-
       if (assignedSum > earnings + 0.01) {
         alert(`You assigned $${assignedSum.toFixed(2)}, which is more than your $${earnings.toFixed(2)} shift earnings.`);
         return;
       }
 
-      // Apply bill payments
       if (allocations.length > 0) {
         const bills = loadBills();
         allocations.forEach(a => {
           if (a.type === 'bill' && a.billId) {
             const b = bills.find(x => x.id === a.billId);
-            if (b) {
-              if (!Array.isArray(b.payments)) b.payments = [];
-              b.payments.push({ shiftId, date: todayKey, amount: a.amount });
-            }
+            if (b) { if (!Array.isArray(b.payments)) b.payments = []; b.payments.push({ shiftId, date: todayKey, amount: a.amount }); }
           }
         });
         saveBills(bills);
@@ -1098,43 +920,28 @@
 
       const shifts = loadShifts();
       shifts.push({
-        id: shiftId,
-        date: todayKey,
-        timestamp: now.getTime(),
-        miles: milesRounded,
-        fuelCost: Number(fuelCostForMiles(milesRounded).toFixed(2)),
-        deduction: Number((milesRounded * irsRate).toFixed(2)),
-        irsRate,
-        earnings,
-        durationMs: pendingDurationMs,
-        downtimeMs: pendingDowntimeMs,
-        color: currentRouteColor,
-        allocations,
-        points: points.slice()
+        id: shiftId, date: todayKey, timestamp: now.getTime(), miles: milesRounded,
+        fuelCost: Number(fuelCostForMiles(milesRounded).toFixed(2)), deduction: Number((milesRounded * irsRate).toFixed(2)),
+        irsRate, earnings, durationMs: pendingDurationMs, downtimeMs: pendingDowntimeMs,
+        color: currentRouteColor, allocations, points: points.slice()
       });
       saveShifts(shifts);
-
       finishBackdrop.classList.remove('open');
       await resetShiftToIdle('Saved');
     };
 
-    // ---------- Restore Crashed Active Shift ----------
     async function restoreActiveShiftIfAny() {
       try {
         const saved = loadJSON(ACTIVE_KEY, null);
         if (!saved || (saved.state !== 'active' && saved.state !== 'paused')) return;
-        state = saved.state;
-        points = Array.isArray(saved.points) ? saved.points : [];
-        totalMiles = Number(saved.totalMiles) || 0;
-        startTimeMs = saved.startTimeMs || null;
-        elapsedBeforePauseMs = Number(saved.elapsedBeforePauseMs) || 0;
-        pauseStartMs = saved.pauseStartMs || null;
+        state = saved.state; points = Array.isArray(saved.points) ? saved.points : [];
+        totalMiles = Number(saved.totalMiles) || 0; startTimeMs = saved.startTimeMs || null;
+        elapsedBeforePauseMs = Number(saved.elapsedBeforePauseMs) || 0; pauseStartMs = saved.pauseStartMs || null;
         downtimeMs = Number(saved.downtimeMs) || 0;
         if (saved.routeColor) applyRouteColor(saved.routeColor);
         routeLine.setLatLngs(points);
         if (points.length > 0) map.setView(points[points.length - 1], 14);
-        renderControls();
-        updateLiveUI();
+        renderControls(); updateLiveUI();
         timerInterval = setInterval(() => { updateLiveUI(); saveActiveShiftState(); }, 1000);
         if (state === 'active') await startLocationTracking();
         else { gpsBadge.textContent = 'Downtime'; gpsBadge.className = 'badge paused'; }
@@ -1145,31 +952,27 @@
     function downloadFile(filename, content, mime) {
       const blob = new Blob([content], { type: mime });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = filename;
+      const a = document.createElement('a'); a.href = url; a.download = filename;
       document.body.appendChild(a); a.click();
       setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
     }
-
     function exportCSV() {
       const shifts = loadShifts();
       const header = ['Date','Miles','FuelCost','Deduction','IRSRate','Earnings','NetProfit','ActiveMinutes','DowntimeMinutes','Color'];
       const rows = shifts.map(s => {
-        const miles = Number(s.miles) || 0, fuel = Number(s.fuelCost) || 0;
-        const rate = Number(s.irsRate) || DEFAULT_SETTINGS.irsRate;
+        const miles = Number(s.miles)||0, fuel = Number(s.fuelCost)||0, rate = Number(s.irsRate)||DEFAULT_SETTINGS.irsRate;
         const ded = s.deduction !== undefined ? Number(s.deduction) : Number((miles * rate).toFixed(2));
-        const earn = Number(s.earnings) || 0, net = Number((earn - fuel).toFixed(2));
-        return [s.date, miles.toFixed(2), fuel.toFixed(2), ded.toFixed(2), rate.toFixed(3), earn.toFixed(2), net.toFixed(2),
+        const earn = Number(s.earnings)||0;
+        return [s.date, miles.toFixed(2), fuel.toFixed(2), ded.toFixed(2), rate.toFixed(3), earn.toFixed(2), (earn - fuel).toFixed(2),
           ((Number(s.durationMs)||0)/60000).toFixed(1), ((Number(s.downtimeMs)||0)/60000).toFixed(1), s.color || '#22c55e'].join(',');
       });
       downloadFile(`routeledger-shifts-${new Date().toISOString().slice(0,10)}.csv`, [header.join(','), ...rows].join('\n'), 'text/csv');
     }
-
     function exportJSONBackup() {
-      const payload = { exportedAt: new Date().toISOString(), settings: loadSettings(), shifts: loadShifts(), bills: loadBills(), notes: loadNotes() };
-      downloadFile(`routeledger-backup-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(payload), 'application/json');
+      downloadFile(`routeledger-backup-${new Date().toISOString().slice(0,10)}.json`,
+        JSON.stringify({ exportedAt: new Date().toISOString(), settings: loadSettings(), shifts: loadShifts(), bills: loadBills(), billNames: loadBillNames(), notes: loadNotes() }),
+        'application/json');
     }
-
     const restoreInput = document.getElementById('restoreFileInput');
     restoreInput.onchange = e => {
       const file = e.target.files[0]; if (!file) return;
@@ -1180,17 +983,16 @@
           if (data.settings) { settings = { ...DEFAULT_SETTINGS, ...data.settings }; saveSettings(settings); }
           if (Array.isArray(data.shifts)) saveShifts(data.shifts);
           if (Array.isArray(data.bills)) saveBills(data.bills);
+          if (Array.isArray(data.billNames)) localStorage.setItem(BILL_NAMES_KEY, JSON.stringify(data.billNames));
           if (Array.isArray(data.notes)) saveNotes(data.notes);
-          updateLiveUI();
-          alert(`Restored backup (${Array.isArray(data.shifts) ? data.shifts.length : 0} shifts, ${Array.isArray(data.bills) ? data.bills.length : 0} bills).`);
-          renderView();
+          updateLiveUI(); alert('Backup restored.'); renderView();
         } catch { alert('Invalid backup file.'); }
         restoreInput.value = '';
       };
       reader.readAsText(file);
     };
 
-    // ---------- Modal Routing (Settings, History, Calendar) ----------
+    // ---------- Modal Routing ----------
     const modalBackdrop = document.getElementById('modalBackdrop');
     const modalTitle = document.getElementById('modalTitle');
     const modalBody = document.getElementById('modalBody');
@@ -1198,9 +1000,7 @@
 
     let viewStack = [];
     const nowInit = new Date();
-    let calYear = nowInit.getFullYear();
-    let calMonth = nowInit.getMonth();
-    let calSelectedDate = getLocalDateKey(nowInit);
+    let calYear = nowInit.getFullYear(), calMonth = nowInit.getMonth(), calSelectedDate = getLocalDateKey(nowInit);
 
     function openSettingsModal() { viewStack = [{ view: 'settings' }]; renderView(); modalBackdrop.classList.add('open'); }
     function openCalendarModal() { viewStack = [{ view: 'calendar' }]; renderView(); modalBackdrop.classList.add('open'); }
@@ -1215,32 +1015,26 @@
     modalBackdrop.addEventListener('click', e => { if (e.target === modalBackdrop) closeModal(); });
 
     function deleteShiftById(shiftId) {
-      const shifts = loadShifts();
-      const target = shifts.find(s => String(s.id) === String(shiftId));
-      if (!target) return;
-      saveShifts(shifts.filter(s => String(s.id) !== String(shiftId)));
-      // Also remove any bill payments recorded by this shift
+      saveShifts(loadShifts().filter(s => String(s.id) !== String(shiftId)));
       const bills = loadBills();
       let changed = false;
       bills.forEach(b => {
         if (Array.isArray(b.payments)) {
-          const prevLen = b.payments.length;
+          const prev = b.payments.length;
           b.payments = b.payments.filter(p => String(p.shiftId) !== String(shiftId));
-          if (b.payments.length !== prevLen) changed = true;
+          if (b.payments.length !== prev) changed = true;
         }
       });
       if (changed) saveBills(bills);
     }
 
     function replayShiftOnMap(shift) {
-      if (!shift.points || shift.points.length < 2) { alert('This shift does not have saved GPS route points.'); return; }
+      if (!shift.points || shift.points.length < 2) { alert('No saved GPS route points for this shift.'); return; }
       closeModal();
       const color = shift.color || '#38bdf8';
-      replayLine.setStyle({ color });
-      replayLine.setLatLngs(shift.points);
+      replayLine.setStyle({ color }); replayLine.setLatLngs(shift.points);
       map.fitBounds(replayLine.getBounds(), { padding: [36, 36] });
-      const downStr = shift.downtimeMs ? ` · ${formatDuration(shift.downtimeMs)} down` : '';
-      replayText.textContent = `${shift.date} · ${Number(shift.miles).toFixed(2)} mi${downStr}`;
+      replayText.textContent = `${shift.date} · ${Number(shift.miles).toFixed(2)} mi`;
       replayBanner.classList.add('show');
     }
 
@@ -1252,18 +1046,16 @@
     }
 
     function groupShiftsHierarchy() {
-      const shifts = loadShifts();
-      const tree = {};
-      const emptyBucket = () => ({ miles: 0, cost: 0, ded: 0, earn: 0, dur: 0, down: 0, count: 0 });
+      const shifts = loadShifts(), tree = {};
+      const empty = () => ({ miles: 0, cost: 0, ded: 0, earn: 0, dur: 0, down: 0, count: 0 });
       for (const s of shifts) {
         const d = s.timestamp ? new Date(s.timestamp) : new Date(s.date + 'T12:00:00');
         const y = d.getFullYear(), m = d.getMonth(), w = getWeekOfMonth(d), dayKey = s.date || getLocalDateKey(d);
-        if (!tree[y]) tree[y] = { ...emptyBucket(), months: {} };
-        if (!tree[y].months[m]) tree[y].months[m] = { ...emptyBucket(), weeks: {} };
-        if (!tree[y].months[m].weeks[w]) tree[y].months[m].weeks[w] = { ...emptyBucket(), days: {} };
-        if (!tree[y].months[m].weeks[w].days[dayKey]) tree[y].months[m].weeks[w].days[dayKey] = { ...emptyBucket(), shifts: [] };
-        const miles = Number(s.miles)||0, cost = Number(s.fuelCost)||0;
-        const rate = Number(s.irsRate)||DEFAULT_SETTINGS.irsRate;
+        if (!tree[y]) tree[y] = { ...empty(), months: {} };
+        if (!tree[y].months[m]) tree[y].months[m] = { ...empty(), weeks: {} };
+        if (!tree[y].months[m].weeks[w]) tree[y].months[m].weeks[w] = { ...empty(), days: {} };
+        if (!tree[y].months[m].weeks[w].days[dayKey]) tree[y].months[m].weeks[w].days[dayKey] = { ...empty(), shifts: [] };
+        const miles = Number(s.miles)||0, cost = Number(s.fuelCost)||0, rate = Number(s.irsRate)||DEFAULT_SETTINGS.irsRate;
         const ded = s.deduction !== undefined ? Number(s.deduction) : miles * rate;
         const earn = Number(s.earnings)||0, dur = Number(s.durationMs)||0, down = Number(s.downtimeMs)||0;
         for (const b of [tree[y], tree[y].months[m], tree[y].months[m].weeks[w], tree[y].months[m].weeks[w].days[dayKey]]) {
@@ -1277,8 +1069,7 @@
     function wireAccordions() {
       modalBody.querySelectorAll('.acc-head').forEach(head => {
         head.onclick = () => {
-          const block = head.closest('.acc-block');
-          if (!block) return;
+          const block = head.closest('.acc-block'); if (!block) return;
           const isOpen = block.classList.toggle('open');
           const chev = head.querySelector('.acc-chevron');
           if (chev) chev.textContent = isOpen ? '▾' : '▸';
@@ -1289,29 +1080,20 @@
     function wireShiftRowsWithLongPress() {
       modalBody.querySelectorAll('[data-shift-id]').forEach(el => {
         const id = el.dataset.shiftId;
-        let pressTimer = null;
-        let didLongPress = false;
-
-        const startPress = () => {
-          didLongPress = false;
-          pressTimer = setTimeout(() => {
-            didLongPress = true;
-            if (confirm('Delete this shift from History? (Any bill payments from this shift will also be removed.)')) {
-              deleteShiftById(id);
-              renderView();
-            }
+        let timer = null, longPressed = false;
+        const start = () => {
+          longPressed = false;
+          timer = setTimeout(() => {
+            longPressed = true;
+            if (confirm('Delete this shift from History?')) { deleteShiftById(id); renderView(); }
           }, 600);
         };
-        const cancelPress = () => { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } };
-
-        el.addEventListener('touchstart', startPress, { passive: true });
-        el.addEventListener('touchend', cancelPress);
-        el.addEventListener('touchmove', cancelPress);
-        el.addEventListener('mousedown', startPress);
-        el.addEventListener('mouseup', cancelPress);
-        el.addEventListener('mouseleave', cancelPress);
+        const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+        el.addEventListener('touchstart', start, { passive: true });
+        el.addEventListener('touchend', cancel); el.addEventListener('touchmove', cancel);
+        el.addEventListener('mousedown', start); el.addEventListener('mouseup', cancel); el.addEventListener('mouseleave', cancel);
         el.addEventListener('click', () => {
-          if (didLongPress) return;
+          if (longPressed) return;
           const found = loadShifts().find(s => String(s.id) === String(id));
           if (found) replayShiftOnMap(found);
         });
@@ -1322,39 +1104,19 @@
       const current = viewStack[viewStack.length - 1];
       backBtn.style.display = viewStack.length > 1 ? 'inline-block' : 'none';
 
-      // ---------- SETTINGS ----------
       if (current.view === 'settings') {
         modalTitle.textContent = 'Settings';
         modalBody.innerHTML = `
-          <div class="nav-card" id="openHistoryCard">
-            <div>
-              <div class="nav-card-title">History</div>
-              <div class="nav-card-sub">Month › Week › Day › Shift (long-press shift to delete)</div>
-            </div>
-            <div class="nav-arrow">›</div>
-          </div>
-          <div class="nav-card" id="openCalCard">
-            <div>
-              <div class="nav-card-title">Calendar & Bills</div>
-              <div class="nav-card-sub">Add bills, text notes, and track daily bill targets</div>
-            </div>
-            <div class="nav-arrow">›</div>
-          </div>
-          <div class="nav-card" id="openManualCard">
-            <div>
-              <div class="nav-card-title">+ Add Manual Shift</div>
-              <div class="nav-card-sub">Log a past date, miles, and earnings</div>
-            </div>
-            <div class="nav-arrow">›</div>
-          </div>
+          <div class="nav-card" id="openHistoryCard"><div><div class="nav-card-title">History</div><div class="nav-card-sub">Month › Week › Day › Shift (long-press to delete)</div></div><div class="nav-arrow">›</div></div>
+          <div class="nav-card" id="openCalCard"><div><div class="nav-card-title">Calendar & Bills</div><div class="nav-card-sub">Weekly targets, queued bills, and text notes</div></div><div class="nav-arrow">›</div></div>
+          <div class="nav-card" id="openManualCard"><div><div class="nav-card-title">+ Add Manual Shift</div><div class="nav-card-sub">Log a past date, miles, and earnings</div></div><div class="nav-arrow">›</div></div>
           <div class="divider"></div>
           <div class="section-label">Vehicle & Tax Rates</div>
           <div class="field"><label>Fuel Price ($ / gallon)</label><input id="inpGas" type="number" step="0.01" value="${settings.gasPrice}" /></div>
           <div class="field"><label>Vehicle MPG</label><input id="inpMpg" type="number" step="0.1" value="${settings.mpg}" /></div>
-          <div class="field"><label>IRS Mileage Rate ($ / mile) — 0.76 (2026) / 0.765 (2027)</label><input id="inpIrs" type="number" step="0.001" value="${settings.irsRate}" /></div>
+          <div class="field"><label>IRS Mileage Rate ($ / mile)</label><input id="inpIrs" type="number" step="0.001" value="${settings.irsRate}" /></div>
           <button id="saveSettingsBtn" class="btn btn-start" style="width:100%;">Save Settings</button>
           <div class="divider"></div>
-          <div class="section-label">Backup & Export</div>
           <div class="btn-row">
             <button id="btnExportCsv" class="btn btn-sec" style="padding:11px;">Export CSV</button>
             <button id="btnBackupJson" class="btn btn-sec" style="padding:11px;">Backup JSON</button>
@@ -1373,16 +1135,13 @@
             mpg: parseFloat(document.getElementById('inpMpg').value) || DEFAULT_SETTINGS.mpg,
             irsRate: parseFloat(document.getElementById('inpIrs').value) || DEFAULT_SETTINGS.irsRate
           };
-          saveSettings(settings);
-          updateLiveUI();
-          const btn = document.getElementById('saveSettingsBtn');
-          btn.textContent = 'Saved ✓';
+          saveSettings(settings); updateLiveUI();
+          const btn = document.getElementById('saveSettingsBtn'); btn.textContent = 'Saved ✓';
           setTimeout(() => { btn.textContent = 'Save Settings'; }, 1200);
         };
         return;
       }
 
-      // ---------- MANUAL SHIFT ----------
       if (current.view === 'manual') {
         modalTitle.textContent = 'Add Manual Shift';
         const today = getLocalDateKey(new Date());
@@ -1405,49 +1164,83 @@
             deduction: Number((miles * rate).toFixed(2)), irsRate: rate, earnings: Number(earn.toFixed(2)),
             durationMs: 0, downtimeMs: 0, color: ROUTE_COLORS[shifts.length % ROUTE_COLORS.length], allocations: [], points: []
           });
-          saveShifts(shifts);
-          viewStack = [{ view: 'settings' }, { view: 'years' }];
-          renderView();
+          saveShifts(shifts); viewStack = [{ view: 'settings' }, { view: 'years' }]; renderView();
         };
         return;
       }
 
-      // ---------- INTERACTIVE CALENDAR & BILLS ----------
       if (current.view === 'calendar') {
         modalTitle.textContent = 'Calendar & Bills';
         const firstDay = new Date(calYear, calMonth, 1).getDay();
         const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
         const todayKey = getLocalDateKey(new Date());
         const allBills = loadBills();
+        const statusMap = computeBillStatuses(allBills, todayKey);
         const allNotes = loadNotes();
         const allShifts = loadShifts();
 
-        let cells = ['S','M','T','W','T','F','S'].map(d => `<div class="cal-dow">${d}</div>`).join('');
-        for (let i = 0; i < firstDay; i++) cells += `<div class="cal-cell empty"></div>`;
+        // Build calendar rows (Sun-Sat + 8th Week Summary column)
+        const slots = [];
+        for (let i = 0; i < firstDay; i++) slots.push(null);
         for (let day = 1; day <= daysInMonth; day++) {
-          const dk = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-          const hasBill = allBills.some(b => b.dueDate === dk);
-          const hasNote = allNotes.some(n => n.date === dk);
-          const hasShift = allShifts.some(s => s.date === dk);
-          const dots = (hasBill ? `<span class="c-dot" style="background:#ef4444;"></span>` : '') +
-                       (hasNote ? `<span class="c-dot" style="background:#38bdf8;"></span>` : '') +
-                       (hasShift ? `<span class="c-dot" style="background:#22c55e;"></span>` : '');
-          const cls = `cal-cell${dk === todayKey ? ' today' : ''}${dk === calSelectedDate ? ' selected' : ''}`;
-          cells += `<div class="${cls}" data-cal-date="${dk}"><span class="cal-day-num">${day}</span><div class="cal-dots">${dots}</div></div>`;
+          slots.push(`${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
+        }
+        while (slots.length % 7 !== 0) slots.push(null);
+
+        let rowsHtml = `
+          <div class="cal-row">
+            ${['S','M','T','W','T','F','S'].map(d => `<div class="cal-dow">${d}</div>`).join('')}
+            <div class="cal-dow">Week</div>
+          </div>
+        `;
+
+        for (let r = 0; r < slots.length; r += 7) {
+          const weekSlots = slots.slice(r, r + 7);
+          let wkTotalNeeded = 0;
+          let wkRemaining = 0;
+
+          const dayCells = weekSlots.map(dk => {
+            if (!dk) return `<div class="cal-cell empty"></div>`;
+            const dayBills = allBills.filter(b => b.dueDate === dk);
+            dayBills.forEach(b => {
+              const st = statusMap.get(b.id);
+              if (st && !st.queuedBehind) {
+                wkTotalNeeded += st.total;
+                wkRemaining += st.remainingTotal;
+              }
+            });
+            const hasBill = dayBills.length > 0;
+            const hasNote = allNotes.some(n => n.date === dk);
+            const hasShift = allShifts.some(s => s.date === dk);
+            const dots = (hasBill ? `<span class="c-dot" style="background:#ef4444;"></span>` : '') +
+                         (hasNote ? `<span class="c-dot" style="background:#38bdf8;"></span>` : '') +
+                         (hasShift ? `<span class="c-dot" style="background:#22c55e;"></span>` : '');
+            const cls = `cal-cell${dk === todayKey ? ' today' : ''}${dk === calSelectedDate ? ' selected' : ''}`;
+            return `<div class="${cls}" data-cal-date="${dk}"><span class="cal-day-num">${Number(dk.slice(8))}</span><div class="cal-dots">${dots}</div></div>`;
+          }).join('');
+
+          const remColor = wkRemaining <= 0.009 ? 'green-text' : 'warn-text';
+          const wkCell = wkTotalNeeded > 0
+            ? `<div class="cal-wk-sum"><span class="cal-wk-total red-text">$${Math.round(wkTotalNeeded)}</span><span class="cal-wk-rem ${remColor}">$${Math.round(wkRemaining)}</span></div>`
+            : `<div class="cal-wk-sum"><span class="cal-wk-total" style="color:var(--muted);">—</span></div>`;
+
+          rowsHtml += `<div class="cal-row">${dayCells}${wkCell}</div>`;
         }
 
         const selBills = allBills.filter(b => b.dueDate === calSelectedDate);
         const selNotes = allNotes.filter(n => n.date === calSelectedDate);
+        const savedNames = loadBillNames();
+
+        const chipsHtml = savedNames.length > 0
+          ? `<div class="chip-row">${savedNames.map(n => `<button type="button" class="name-chip" data-fill-name="${n.replace(/"/g, '&quot;')}">${n}</button>`).join('')}</div>`
+          : '';
 
         const billsHtml = selBills.map(b => {
-          const st = getBillStats(b);
-          const badgeTxt = st.remainingTotal <= 0.009 ? 'Paid ✓' : st.remainingToday <= 0.009 ? 'Today Met ✓' : `Need $${st.remainingToday.toFixed(2)} today`;
+          const st = statusMap.get(b.id);
+          const badgeTxt = st.queuedBehind ? `Queued until ${st.queuedBehind}` : st.remainingTotal <= 0.009 ? 'Paid ✓' : st.remainingToday <= 0.009 ? 'Today Met ✓' : `Need $${st.remainingToday.toFixed(2)} today`;
           return `
             <div class="item-card">
-              <div class="item-card-top">
-                <strong>${b.name} — $${st.total.toFixed(2)}</strong>
-                <button class="icon-btn" style="padding:3px 7px; font-size:11px; color:#f87171;" data-del-bill="${b.id}">Delete</button>
-              </div>
+              <div class="item-card-top"><strong>${b.name} — $${st.total.toFixed(2)}</strong><button class="icon-btn" style="padding:3px 7px; font-size:11px; color:#f87171;" data-del-bill="${b.id}">Delete</button></div>
               <div class="bill-dd-sub">Paid: $${st.paidTotal.toFixed(2)} · Left: $${st.remainingTotal.toFixed(2)} · ${st.daysLeftInclusive}d left</div>
               <div class="bill-dd-today ${st.statusClass}"><span>${badgeTxt}</span><span>$${st.paidToday.toFixed(2)} today</span></div>
             </div>
@@ -1455,12 +1248,7 @@
         }).join('');
 
         const notesHtml = selNotes.map(n => `
-          <div class="item-card">
-            <div class="item-card-top">
-              <span>${n.text}</span>
-              <button class="icon-btn" style="padding:3px 7px; font-size:11px; color:#f87171;" data-del-note="${n.id}">Delete</button>
-            </div>
-          </div>
+          <div class="item-card"><div class="item-card-top"><span>${n.text}</span><button class="icon-btn" style="padding:3px 7px; font-size:11px; color:#f87171;" data-del-note="${n.id}">Delete</button></div></div>
         `).join('');
 
         modalBody.innerHTML = `
@@ -1469,12 +1257,12 @@
             <strong>${MONTH_NAMES[calMonth]} ${calYear}</strong>
             <button id="calNextBtn" class="icon-btn">›</button>
           </div>
-          <div class="cal-grid">${cells}</div>
+          <div class="cal-table">${rowsHtml}</div>
           <div class="section-label">Selected Date: ${calSelectedDate}</div>
-          ${billsHtml || ''}
-          ${notesHtml || ''}
+          ${billsHtml}${notesHtml}
           <div class="divider"></div>
           <div class="section-label">Add Bill Due on ${calSelectedDate}</div>
+          ${chipsHtml}
           <div class="btn-row" style="grid-template-columns: 1.5fr 1fr; margin-bottom:8px;">
             <input id="newBillName" type="text" placeholder="Bill name (e.g. Car Note)" style="padding:9px 10px; border-radius:9px; border:1px solid var(--border); background:var(--bg); color:var(--text);" />
             <input id="newBillAmt" type="number" step="0.01" placeholder="$300" style="padding:9px 10px; border-radius:9px; border:1px solid var(--border); background:var(--bg); color:var(--text);" />
@@ -1485,57 +1273,41 @@
           <button id="addNoteBtn" class="btn btn-sec" style="width:100%; padding:10px;">+ Add Note</button>
         `;
 
-        document.getElementById('calPrevBtn').onclick = () => {
-          calMonth -= 1; if (calMonth < 0) { calMonth = 11; calYear -= 1; } renderView();
-        };
-        document.getElementById('calNextBtn').onclick = () => {
-          calMonth += 1; if (calMonth > 11) { calMonth = 0; calYear += 1; } renderView();
-        };
-        modalBody.querySelectorAll('[data-cal-date]').forEach(el => {
-          el.onclick = () => { calSelectedDate = el.dataset.calDate; renderView(); };
+        document.getElementById('calPrevBtn').onclick = () => { calMonth -= 1; if (calMonth < 0) { calMonth = 11; calYear -= 1; } renderView(); };
+        document.getElementById('calNextBtn').onclick = () => { calMonth += 1; if (calMonth > 11) { calMonth = 0; calYear += 1; } renderView(); };
+        modalBody.querySelectorAll('[data-cal-date]').forEach(el => { el.onclick = () => { calSelectedDate = el.dataset.calDate; renderView(); }; });
+        modalBody.querySelectorAll('[data-fill-name]').forEach(chip => {
+          chip.onclick = () => { document.getElementById('newBillName').value = chip.dataset.fillName; };
         });
         document.getElementById('addBillBtn').onclick = () => {
           const name = document.getElementById('newBillName').value.trim();
           const amount = parseFloat(document.getElementById('newBillAmt').value) || 0;
           if (!name || amount <= 0) { alert('Enter a bill name and amount greater than 0.'); return; }
+          saveBillName(name);
           const bills = loadBills();
           bills.push({ id: 'b_' + Date.now(), name, amount: Number(amount.toFixed(2)), dueDate: calSelectedDate, payments: [] });
-          saveBills(bills);
-          renderView();
+          saveBills(bills); renderView();
         };
         document.getElementById('addNoteBtn').onclick = () => {
-          const text = document.getElementById('newNoteText').value.trim();
-          if (!text) return;
-          const notes = loadNotes();
-          notes.push({ id: 'n_' + Date.now(), date: calSelectedDate, text });
-          saveNotes(notes);
-          renderView();
+          const text = document.getElementById('newNoteText').value.trim(); if (!text) return;
+          const notes = loadNotes(); notes.push({ id: 'n_' + Date.now(), date: calSelectedDate, text });
+          saveNotes(notes); renderView();
         };
         modalBody.querySelectorAll('[data-del-bill]').forEach(btn => {
-          btn.onclick = () => {
-            if (!confirm('Delete this bill?')) return;
-            saveBills(loadBills().filter(b => b.id !== btn.dataset.delBill));
-            renderView();
-          };
+          btn.onclick = () => { if (confirm('Delete this bill?')) { saveBills(loadBills().filter(b => b.id !== btn.dataset.delBill)); renderView(); } };
         });
         modalBody.querySelectorAll('[data-del-note]').forEach(btn => {
-          btn.onclick = () => {
-            saveNotes(loadNotes().filter(n => n.id !== btn.dataset.delNote));
-            renderView();
-          };
+          btn.onclick = () => { saveNotes(loadNotes().filter(n => n.id !== btn.dataset.delNote)); renderView(); };
         });
         return;
       }
 
-      // ---------- HISTORY (Month > Week > Day > Shift) ----------
+      // ---------- HISTORY ----------
       const tree = groupShiftsHierarchy();
       if (current.view === 'years') {
         modalTitle.textContent = 'History';
         const years = Object.keys(tree).sort((a, b) => b - a);
-        if (years.length === 0) {
-          modalBody.innerHTML = `<div class="empty">No shifts saved yet.<br/>Stop a shift to automatically log it under ${new Date().getFullYear()}.</div>`;
-          return;
-        }
+        if (years.length === 0) { modalBody.innerHTML = `<div class="empty">No shifts saved yet.</div>`; return; }
         modalBody.innerHTML = `<div class="breadcrumb">Tap a shift to replay · Long-press a shift to delete</div>` + years.map(y => {
           const yData = tree[y];
           const months = Object.keys(yData.months || {}).map(Number).sort((a, b) => b - a);
@@ -1550,105 +1322,21 @@
                 const shiftRows = dData.shifts.sort((a,b) => (b.timestamp||0) - (a.timestamp||0)).map(s => {
                   const col = s.color || '#22c55e';
                   const downTxt = s.downtimeMs ? ` · ${formatDuration(s.downtimeMs)} down` : '';
-                  return `
-                    <div class="shift-row" data-shift-id="${s.id}">
-                      <div class="shift-left">
-                        <span class="route-dot" style="background:${col};"></span>
-                        <div>
-                          <strong>${Number(s.miles).toFixed(2)} mi</strong> · $${Number(s.earnings||0).toFixed(2)} earned
-                          <div class="shift-meta">$${Number(s.fuelCost).toFixed(2)} fuel · $${Number(s.deduction||0).toFixed(2)} ded.${downTxt}</div>
-                        </div>
-                      </div>
-                      <div style="color:${s.points && s.points.length > 1 ? col : '#8ea0b5'}; font-weight:600; font-size:11px;">
-                        ${s.points && s.points.length > 1 ? 'Replay ›' : 'Manual'}
-                      </div>
-                    </div>
-                  `;
+                  return `<div class="shift-row" data-shift-id="${s.id}"><div class="shift-left"><span class="route-dot" style="background:${col};"></span><div><strong>${Number(s.miles).toFixed(2)} mi</strong> · $${Number(s.earnings||0).toFixed(2)} earned<div class="shift-meta">$${Number(s.fuelCost).toFixed(2)} fuel · $${Number(s.deduction||0).toFixed(2)} ded.${downTxt}</div></div></div><div style="color:${s.points && s.points.length > 1 ? col : '#8ea0b5'}; font-weight:600; font-size:11px;">${s.points && s.points.length > 1 ? 'Replay ›' : 'Manual'}</div></div>`;
                 }).join('');
-
-                return `
-                  <div class="acc-block day">
-                    <div class="acc-head">
-                      <div class="acc-head-left">
-                        <span class="acc-chevron">▸</span>
-                        <div>
-                          <div class="acc-title">${dayKey} (${dData.count} shift${dData.count === 1 ? '' : 's'})</div>
-                          <div class="acc-sub">$${dData.earn.toFixed(2)} earned · ${dData.miles.toFixed(2)} mi</div>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="acc-body">
-                      <div class="mini-stats">
-                        <div class="mini-pill"><span>Earnings</span><strong class="green-text">$${dData.earn.toFixed(2)}</strong></div>
-                        <div class="mini-pill"><span>Miles</span><strong>${dData.miles.toFixed(2)}</strong></div>
-                        <div class="mini-pill"><span>Deduct.</span><strong>$${dData.ded.toFixed(2)}</strong></div>
-                        <div class="mini-pill"><span>Fuel</span><strong>$${dData.cost.toFixed(2)}</strong></div>
-                      </div>
-                      ${shiftRows}
-                    </div>
-                  </div>
-                `;
+                return `<div class="acc-block day"><div class="acc-head"><div class="acc-head-left"><span class="acc-chevron">▸</span><div><div class="acc-title">${dayKey} (${dData.count} shift${dData.count === 1 ? '' : 's'})</div><div class="acc-sub">$${dData.earn.toFixed(2)} earned · ${dData.miles.toFixed(2)} mi</div></div></div></div><div class="acc-body"><div class="mini-stats"><div class="mini-pill"><span>Earnings</span><strong class="green-text">$${dData.earn.toFixed(2)}</strong></div><div class="mini-pill"><span>Miles</span><strong>${dData.miles.toFixed(2)}</strong></div><div class="mini-pill"><span>Deduct.</span><strong>$${dData.ded.toFixed(2)}</strong></div><div class="mini-pill"><span>Fuel</span><strong>$${dData.cost.toFixed(2)}</strong></div></div>${shiftRows}</div></div>`;
               }).join('');
-
-              return `
-                <div class="acc-block week">
-                  <div class="acc-head">
-                    <div class="acc-head-left">
-                      <span class="acc-chevron">▸</span>
-                      <div>
-                        <div class="acc-title">Week ${w} · ${getWeekRangeLabel(Number(y), m, w)}</div>
-                        <div class="acc-sub">$${wData.earn.toFixed(2)} earned · ${wData.miles.toFixed(2)} mi · ${wData.count} shift${wData.count === 1 ? '' : 's'}</div>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="acc-body">
-                    <div class="mini-stats">
-                      <div class="mini-pill"><span>Earnings</span><strong class="green-text">$${wData.earn.toFixed(2)}</strong></div>
-                      <div class="mini-pill"><span>Miles</span><strong>${wData.miles.toFixed(2)}</strong></div>
-                      <div class="mini-pill"><span>Deduct.</span><strong>$${wData.ded.toFixed(2)}</strong></div>
-                      <div class="mini-pill"><span>Fuel</span><strong>$${wData.cost.toFixed(2)}</strong></div>
-                    </div>
-                    ${dayBlocks}
-                  </div>
-                </div>
-              `;
+              return `<div class="acc-block week"><div class="acc-head"><div class="acc-head-left"><span class="acc-chevron">▸</span><div><div class="acc-title">Week ${w} · ${getWeekRangeLabel(Number(y), m, w)}</div><div class="acc-sub">$${wData.earn.toFixed(2)} earned · ${wData.miles.toFixed(2)} mi · ${wData.count} shift${wData.count === 1 ? '' : 's'}</div></div></div></div><div class="acc-body"><div class="mini-stats"><div class="mini-pill"><span>Earnings</span><strong class="green-text">$${wData.earn.toFixed(2)}</strong></div><div class="mini-pill"><span>Miles</span><strong>${wData.miles.toFixed(2)}</strong></div><div class="mini-pill"><span>Deduct.</span><strong>$${wData.ded.toFixed(2)}</strong></div><div class="mini-pill"><span>Fuel</span><strong>$${wData.cost.toFixed(2)}</strong></div></div>${dayBlocks}</div></div>`;
             }).join('');
-
-            return `
-              <div class="acc-block month">
-                <div class="acc-head">
-                  <div class="acc-head-left">
-                    <span class="acc-chevron">▸</span>
-                    <div>
-                      <div class="acc-title">${MONTH_NAMES[m]} ${y}</div>
-                      <div class="acc-sub">$${mData.earn.toFixed(2)} earned · ${mData.miles.toFixed(2)} mi · ${mData.count} shift${mData.count === 1 ? '' : 's'}</div>
-                    </div>
-                  </div>
-                </div>
-                <div class="acc-body">
-                  <div class="mini-stats">
-                    <div class="mini-pill"><span>Earnings</span><strong class="green-text">$${mData.earn.toFixed(2)}</strong></div>
-                    <div class="mini-pill"><span>Miles</span><strong>${mData.miles.toFixed(2)}</strong></div>
-                    <div class="mini-pill"><span>Deduct.</span><strong>$${mData.ded.toFixed(2)}</strong></div>
-                    <div class="mini-pill"><span>Fuel</span><strong>$${mData.cost.toFixed(2)}</strong></div>
-                  </div>
-                  ${weekBlocks}
-                </div>
-              </div>
-            `;
+            return `<div class="acc-block month"><div class="acc-head"><div class="acc-head-left"><span class="acc-chevron">▸</span><div><div class="acc-title">${MONTH_NAMES[m]} ${y}</div><div class="acc-sub">$${mData.earn.toFixed(2)} earned · ${mData.miles.toFixed(2)} mi · ${mData.count} shift${mData.count === 1 ? '' : 's'}</div></div></div></div><div class="acc-body"><div class="mini-stats"><div class="mini-pill"><span>Earnings</span><strong class="green-text">$${mData.earn.toFixed(2)}</strong></div><div class="mini-pill"><span>Miles</span><strong>${mData.miles.toFixed(2)}</strong></div><div class="mini-pill"><span>Deduct.</span><strong>$${mData.ded.toFixed(2)}</strong></div><div class="mini-pill"><span>Fuel</span><strong>$${mData.cost.toFixed(2)}</strong></div></div>${weekBlocks}</div></div>`;
           }).join('');
-
           return `<div class="section-label">${y} — $${yData.earn.toFixed(2)} earned · ${yData.miles.toFixed(2)} mi</div>${monthBlocks}`;
         }).join('');
-
-        wireAccordions();
-        wireShiftRowsWithLongPress();
+        wireAccordions(); wireShiftRowsWithLongPress();
       }
     }
 
-    renderControls();
-    updateLiveUI();
-    restoreActiveShiftIfAny();
+    renderControls(); updateLiveUI(); restoreActiveShiftIfAny();
   </script>
 </body>
 </html>
