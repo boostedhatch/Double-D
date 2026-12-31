@@ -361,10 +361,13 @@
 
     // Map Setup
     const map = L.map('map', { zoomControl: false }).setView([33.0185, -80.1756], 13);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        const CARTO_KEY = 'cb1_5xzd_1_f381a1d7c34fa1f3ec2d6f53';
+    L.tileLayer(`https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`, {
       maxZoom: 19,
+      subdomains: 'abcd',
       attribution: '&copy; OpenStreetMap &copy; CARTO'
     }).addTo(map);
+
 
     let routeLine = L.polyline([], { color: '#22c55e', weight: 4 }).addTo(map);
     let currentMarker = null;
