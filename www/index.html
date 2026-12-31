@@ -1,349 +1,791 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>RouteLedger</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
-      --bg: #0b0f17;
-      --panel: #131a26;
-      --text: #eef2f7;
-      --muted: #9aa6b8;
+      --bg: #0b0f14;
+      --panel: #131a24;
+      --panel-2: #1b2432;
+      --border: #263244;
+      --text: #eef3f9;
+      --muted: #8ea0b5;
       --accent: #22c55e;
+      --accent-dark: #16a34a;
       --warn: #f59e0b;
-      --stop: #ef4444;
-      --border: #243044;
+      --danger: #ef4444;
     }
-    * { box-sizing: border-box; }
-    body {
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
       margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
+      padding: 0;
+      width: 100%;
+      height: 100%;
       background: var(--bg);
       color: var(--text);
-      height: 100dvh;
-      display: flex;
-      flex-direction: column;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       overflow: hidden;
     }
-    header {
+
+    .app {
       display: flex;
-      justify-content: space-between;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100%;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
       align-items: center;
+      justify-content: space-between;
       padding: 10px 14px;
       background: var(--panel);
       border-bottom: 1px solid var(--border);
       z-index: 500;
     }
-    .state-badge {
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       font-weight: 700;
-      font-size: 0.95rem;
-      padding: 4px 10px;
+      font-size: 16px;
+      letter-spacing: 0.2px;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
       border-radius: 999px;
-      background: #1d293b;
+      background: #1f2937;
+      color: var(--muted);
       border: 1px solid var(--border);
     }
-    .metrics {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-      padding: 8px 10px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-      font-size: 0.78rem;
-    }
-    .metric {
-      background: var(--bg);
+    .badge.active { background: rgba(34, 197, 94, 0.15); color: #4ade80; border-color: rgba(34, 197, 94, 0.4); }
+    .badge.paused { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); }
+
+    .icon-btn {
+      background: var(--panel-2);
+      color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 8px;
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
     }
-    .metric span { display: block; color: var(--muted); font-size: 0.7rem; }
-    .metric strong { font-size: 0.95rem; }
-    #map { flex: 1; width: 100%; }
-    .drawer {
+
+    /* Map */
+    #map {
+      flex: 1;
+      width: 100%;
+      background: #0d1117;
+      z-index: 1;
+    }
+
+    /* Bottom Control Sheet */
+    .sheet {
       background: var(--panel);
       border-top: 1px solid var(--border);
-      padding: 10px 12px 14px;
+      padding: 12px 14px 16px;
+      z-index: 500;
+    }
+
+    .stats-grid {
       display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .stat {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 10px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .stat-value {
+      font-size: 17px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .controls {
+      display: flex;
       gap: 8px;
     }
-    .inputs {
+
+    .btn {
+      flex: 1;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 12px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+    }
+    .btn-start { background: var(--accent); color: #052e16; }
+    .btn-pause { background: var(--warn); color: #1c1917; }
+    .btn-stop  { background: var(--danger); }
+
+    /* Modal / Drawer */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 1000;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 600px;
+      height: 82dvh;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      border-radius: 18px 18px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 28px;
+    }
+
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .field input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    .nav-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .nav-card:active { opacity: 0.85; }
+    .nav-card-title { font-size: 16px; font-weight: 700; }
+    .nav-card-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .nav-arrow { color: var(--muted); font-size: 18px; font-weight: 700; }
+
+    .week-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .week-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+    .week-title { font-size: 15px; font-weight: 700; }
+    .week-range { font-size: 12px; color: var(--muted); }
+    .week-stats {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
     }
-    label { font-size: 0.72rem; color: var(--muted); display: grid; gap: 3px; }
-    input {
-      width: 100%;
-      padding: 8px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
+    .week-pill {
       background: var(--bg);
-      color: var(--text);
-      font-size: 0.9rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
     }
-    .summary-row {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.85rem;
+    .week-pill span { display: block; font-size: 10px; color: var(--muted); }
+    .week-pill strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+
+    .empty {
+      text-align: center;
       color: var(--muted);
+      padding: 36px 12px;
+      font-size: 14px;
     }
-    .controls {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 8px;
-      align-items: center;
+    .breadcrumb {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 12px;
     }
-    button {
-      border: 0;
-      border-radius: 12px;
-      padding: 14px 18px;
-      font-weight: 700;
-      font-size: 1rem;
-      color: #07110a;
-      background: var(--accent);
-      cursor: pointer;
-    }
-    button.paused { background: var(--warn); color: #161103; }
-    button.stop-btn {
-      background: var(--stop);
-      color: #fff;
-      padding: 14px 16px;
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 16px 0;
     }
   </style>
 </head>
 <body>
-  <header>
-    <div><strong>RouteLedger</strong> <span id="gpsStatus" style="color:var(--muted);font-size:0.8rem;">Idle</span></div>
-    <div class="state-badge" id="stateBadge">State: --</div>
-  </header>
-
-  <section class="metrics">
-    <div class="metric"><span>Miles</span><strong id="milesOut">0.00</strong></div>
-    <div class="metric"><span>Time</span><strong id="timeOut">00:00:00</strong></div>
-    <div class="metric"><span>Fuel Cost</span><strong id="fuelOut">$0.00</strong></div>
-    <div class="metric"><span>Net Profit</span><strong id="netOut">$0.00</strong></div>
-  </section>
-
-  <div id="map"></div>
-
-  <section class="drawer">
-    <div class="inputs">
-      <label>Gas ($/gal)<input id="gasPrice" type="number" step="0.01" value="3.10" /></label>
-      <label>Vehicle MPG<input id="mpg" type="number" step="0.1" value="28" /></label>
-      <label>Earnings ($)<input id="earnings" type="number" step="0.01" value="0" /></label>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <span>RouteLedger</span>
+        <span id="gpsBadge" class="badge">Ready</span>
+      </div>
+      <button id="openSettingsBtn" class="icon-btn">⚙️ Settings</button>
     </div>
-    <div class="summary-row">
-      <span id="fuelUsedOut">Fuel used: 0.00 gal</span>
-      <span id="rateOut">$/mi: $0.00 · $/hr: $0.00</span>
-    </div>
-    <div class="controls">
-      <button id="primaryBtn" type="button">Start Shift</button>
-      <button id="stopBtn" class="stop-btn" type="button" disabled>Stop</button>
-    </div>
-  </section>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script type="module">
-    const STORAGE_KEY = 'routeledger_state_v1';
+    <div id="map"></div>
+
+    <div class="sheet">
+      <div class="stats-grid">
+        <div class="stat">
+          <div class="stat-label">Miles</div>
+          <div id="liveMiles" class="stat-value">0.00</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Fuel Cost</div>
+          <div id="liveCost" class="stat-value">$0.00</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Time</div>
+          <div id="liveTime" class="stat-value">00:00</div>
+        </div>
+      </div>
+
+      <div id="controls" class="controls">
+        <button id="startBtn" class="btn btn-start">Start Shift</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & History Modal -->
+  <div id="modalBackdrop" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">
+          <button id="backBtn" class="icon-btn" style="display:none; padding:4px 9px;">←</button>
+          <span id="modalTitle">Settings</span>
+        </div>
+        <button id="closeModalBtn" class="icon-btn">Close</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    const SETTINGS_KEY = 'routeledger_settings_v1';
+    const SHIFTS_KEY = 'routeledger_shifts_v1';
+
+    const DEFAULT_SETTINGS = {
+      gasPrice: 3.15,
+      mpg: 30,
+      irsRate: 0.70
+    };
+
+    const MONTH_NAMES = [
+      'January','February','March','April','May','June',
+      'July','August','September','October','November','December'
+    ];
+
+    function loadSettings() {
+      try {
+        return { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}) };
+      } catch {
+        return { ...DEFAULT_SETTINGS };
+      }
+    }
+
+    function saveSettings(s) {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+    }
+
+    function loadShifts() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(SHIFTS_KEY));
+        return Array.isArray(raw) ? raw : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveShifts(list) {
+      localStorage.setItem(SHIFTS_KEY, JSON.stringify(list));
+    }
+
+    // Map Setup
     const map = L.map('map', { zoomControl: false }).setView([33.0185, -80.1756], 13);
     L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap &copy; CARTO'
     }).addTo(map);
 
-    const routeLine = L.polyline([], { color: '#22c55e', weight: 4 }).addTo(map);
-    let marker = null;
+    let routeLine = L.polyline([], { color: '#22c55e', weight: 4 }).addTo(map);
+    let currentMarker = null;
 
-    let state = {
-      status: 'idle', // idle | running | paused
-      points: [],
-      miles: 0,
-      elapsedSec: 0,
-      lastStateName: '--'
-    };
-    let webWatchId = null;
+    // Shift state
+    let state = 'idle'; // idle | active | paused
+    let points = [];
+    let totalMiles = 0;
+    let startTimeMs = null;
+    let elapsedBeforePauseMs = 0;
     let timerInterval = null;
-    let lastStateLookup = 0;
+    let bgWatcherId = null;
+    let geoWatchId = null;
+    let settings = loadSettings();
 
-    const el = (id) => document.getElementById(id);
+    const gpsBadge = document.getElementById('gpsBadge');
+    const liveMilesEl = document.getElementById('liveMiles');
+    const liveCostEl = document.getElementById('liveCost');
+    const liveTimeEl = document.getElementById('liveTime');
+    const controlsEl = document.getElementById('controls');
 
-    function haversineMiles(a, b) {
-      const R = 3958.8;
-      const toRad = (d) => (d * Math.PI) / 180;
-      const dLat = toRad(b.lat - a.lat);
-      const dLon = toRad(b.lng - a.lng);
-      const s = Math.sin(dLat / 2) ** 2 +
-        Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
-      return 2 * R * Math.asin(Math.sqrt(s));
+    function haversineMiles(lat1, lon1, lat2, lon2) {
+      const R = 3958.7613;
+      const toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    async function updateStateBadge(lat, lng) {
-      const now = Date.now();
-      if (now - lastStateLookup < 60000) return;
-      lastStateLookup = now;
-      try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=5`);
-        const data = await res.json();
-        const st = data?.address?.state || 'Unknown';
-        state.lastStateName = st;
-        el('stateBadge').textContent = `State: ${st}`;
-      } catch {
-        // Keep last detected state offline
+    function fuelCostForMiles(miles) {
+      const mpg = Number(settings.mpg) > 0 ? Number(settings.mpg) : 30;
+      const price = Number(settings.gasPrice) >= 0 ? Number(settings.gasPrice) : 0;
+      return (miles / mpg) * price;
+    }
+
+    function formatDuration(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      const pad = n => String(n).padStart(2, '0');
+      return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    }
+
+    function updateLiveUI() {
+      liveMilesEl.textContent = totalMiles.toFixed(2);
+      liveCostEl.textContent = `$${fuelCostForMiles(totalMiles).toFixed(2)}`;
+      const ms = state === 'active' && startTimeMs
+        ? elapsedBeforePauseMs + (Date.now() - startTimeMs)
+        : elapsedBeforePauseMs;
+      liveTimeEl.textContent = formatDuration(ms);
+    }
+
+    function renderControls() {
+      if (state === 'idle') {
+        controlsEl.innerHTML = `<button id="startBtn" class="btn btn-start">Start Shift</button>`;
+        document.getElementById('startBtn').onclick = startShift;
+      } else if (state === 'active') {
+        controlsEl.innerHTML = `
+          <button id="pauseBtn" class="btn btn-pause">Pause</button>
+          <button id="stopBtn" class="btn btn-stop">Stop Shift</button>
+        `;
+        document.getElementById('pauseBtn').onclick = pauseShift;
+        document.getElementById('stopBtn').onclick = stopShift;
+      } else {
+        controlsEl.innerHTML = `
+          <button id="resumeBtn" class="btn btn-start">Resume</button>
+          <button id="stopBtn" class="btn btn-stop">Stop Shift</button>
+        `;
+        document.getElementById('resumeBtn').onclick = resumeShift;
+        document.getElementById('stopBtn').onclick = stopShift;
       }
     }
 
-    function renderCalcs() {
-      const gas = Math.max(0, parseFloat(el('gasPrice').value) || 0);
-      const mpg = Math.max(0.1, parseFloat(el('mpg').value) || 1);
-      const earnings = Math.max(0, parseFloat(el('earnings').value) || 0);
-      const gal = state.miles / mpg;
-      const fuelCost = gal * gas;
-      const net = earnings - fuelCost;
-      const hours = state.elapsedSec / 3600;
-
-      el('milesOut').textContent = state.miles.toFixed(2);
-      el('fuelOut').textContent = `$${fuelCost.toFixed(2)}`;
-      el('netOut').textContent = `$${net.toFixed(2)}`;
-      el('fuelUsedOut').textContent = `Fuel used: ${gal.toFixed(2)} gal`;
-      el('rateOut').textContent =
-        `$/mi: $${(state.miles ? earnings / state.miles : 0).toFixed(2)} · $/hr: $${(hours ? earnings / hours : 0).toFixed(2)}`;
-
-      const h = String(Math.floor(state.elapsedSec / 3600)).padStart(2, '0');
-      const m = String(Math.floor((state.elapsedSec % 3600) / 60)).padStart(2, '0');
-      const s = String(state.elapsedSec % 60).padStart(2, '0');
-      el('timeOut').textContent = `${h}:${m}:${s}`;
-    }
-
-    function persist() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        state,
-        gasPrice: el('gasPrice').value,
-        mpg: el('mpg').value,
-        earnings: el('earnings').value
-      }));
-    }
-
-    function onLocation(lat, lng, accuracy = 999) {
-      if (state.status !== 'running') return;
-      if (accuracy > 60) return; // filter noisy jumps
-      const pt = { lat, lng, t: Date.now() };
-      const prev = state.points[state.points.length - 1];
-      if (prev) {
-        const d = haversineMiles(prev, pt);
-        if (d > 0.003) state.miles += d;
+    function onNewPosition(lat, lng) {
+      if (state !== 'active') return;
+      if (points.length > 0) {
+        const last = points[points.length - 1];
+        const dist = haversineMiles(last[0], last[1], lat, lng);
+        if (dist > 0.005 && dist < 5) {
+          totalMiles += dist;
+        }
       }
-      state.points.push(pt);
-      routeLine.setLatLngs(state.points.map((p) => [p.lat, p.lng]));
-      if (!marker) marker = L.circleMarker([lat, lng], { radius: 7, color: '#fff', fillColor: '#22c55e', fillOpacity: 1 }).addTo(map);
-      else marker.setLatLng([lat, lng]);
-      map.panTo([lat, lng], { animate: true });
-      updateStateBadge(lat, lng);
-      renderCalcs();
-      persist();
+      points.push([lat, lng]);
+      routeLine.setLatLngs(points);
+      if (!currentMarker) {
+        currentMarker = L.circleMarker([lat, lng], {
+          radius: 7, color: '#ffffff', weight: 2, fillColor: '#22c55e', fillOpacity: 1
+        }).addTo(map);
+      } else {
+        currentMarker.setLatLng([lat, lng]);
+      }
+      map.panTo([lat, lng]);
+      updateLiveUI();
     }
 
-    async function startNativeOrWebGps() {
-      const capBg = window.Capacitor?.Plugins?.BackgroundGeolocation;
-      if (window.Capacitor?.isNativePlatform?.() && capBg?.start) {
-        el('gpsStatus').textContent = 'Background GPS';
-        await capBg.start({
-          backgroundTitle: 'RouteLedger Active',
-          backgroundMessage: 'Recording shift route & mileage',
-          distanceFilter: 15,
-          requestPermissions: true,
-          stale: false
-        }, (loc, err) => {
-          if (!err && loc) onLocation(loc.latitude, loc.longitude, loc.accuracy);
+    async function startLocationTracking() {
+      const cap = window.Capacitor;
+      const bgPlugin = cap && cap.Plugins && (cap.Plugins.BackgroundGeolocation || cap.Plugins.CapgoBackgroundGeolocation);
+      if (bgPlugin && typeof bgPlugin.addWatcher === 'function') {
+        try {
+          gpsBadge.textContent = 'Background GPS';
+          gpsBadge.className = 'badge active';
+          bgWatcherId = await bgPlugin.addWatcher(
+            {
+              backgroundMessage: 'RouteLedger is tracking your driving shift.',
+              backgroundTitle: 'RouteLedger Active',
+              requestPermissions: true,
+              stale: false,
+              distanceFilter: 10
+            },
+            (location, error) => {
+              if (error) return;
+              if (location) onNewPosition(location.latitude, location.longitude);
+            }
+          );
+          return;
+        } catch (e) {
+          console.warn('BG GPS failed, falling back to browser GPS', e);
+        }
+      }
+
+      if (navigator.geolocation) {
+        gpsBadge.textContent = 'Browser GPS';
+        gpsBadge.className = 'badge active';
+        geoWatchId = navigator.geolocation.watchPosition(
+          pos => onNewPosition(pos.coords.latitude, pos.coords.longitude),
+          err => console.warn(err),
+          { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+        );
+      } else {
+        gpsBadge.textContent = 'No GPS';
+        gpsBadge.className = 'badge';
+      }
+    }
+
+    async function stopLocationTracking() {
+      const cap = window.Capacitor;
+      const bgPlugin = cap && cap.Plugins && (cap.Plugins.BackgroundGeolocation || cap.Plugins.CapgoBackgroundGeolocation);
+      if (bgWatcherId && bgPlugin && typeof bgPlugin.removeWatcher === 'function') {
+        try { await bgPlugin.removeWatcher({ id: bgWatcherId }); } catch {}
+        bgWatcherId = null;
+      }
+      if (geoWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(geoWatchId);
+        geoWatchId = null;
+      }
+    }
+
+    async function startShift() {
+      state = 'active';
+      points = [];
+      totalMiles = 0;
+      elapsedBeforePauseMs = 0;
+      startTimeMs = Date.now();
+      routeLine.setLatLngs([]);
+      renderControls();
+      updateLiveUI();
+      timerInterval = setInterval(updateLiveUI, 1000);
+      await startLocationTracking();
+    }
+
+    function pauseShift() {
+      if (state !== 'active') return;
+      state = 'paused';
+      elapsedBeforePauseMs += Date.now() - startTimeMs;
+      startTimeMs = null;
+      gpsBadge.textContent = 'Paused';
+      gpsBadge.className = 'badge paused';
+      renderControls();
+      updateLiveUI();
+    }
+
+    function resumeShift() {
+      if (state !== 'paused') return;
+      state = 'active';
+      startTimeMs = Date.now();
+      gpsBadge.textContent = bgWatcherId ? 'Background GPS' : 'Browser GPS';
+      gpsBadge.className = 'badge active';
+      renderControls();
+      updateLiveUI();
+    }
+
+    async function stopShift() {
+      await stopLocationTracking();
+      clearInterval(timerInterval);
+      timerInterval = null;
+
+      const durationMs = state === 'active' && startTimeMs
+        ? elapsedBeforePauseMs + (Date.now() - startTimeMs)
+        : elapsedBeforePauseMs;
+
+      const now = new Date();
+      const shift = {
+        id: String(now.getTime()),
+        date: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`,
+        timestamp: now.getTime(),
+        miles: Number(totalMiles.toFixed(2)),
+        fuelCost: Number(fuelCostForMiles(totalMiles).toFixed(2)),
+        durationMs
+      };
+      const shifts = loadShifts();
+      shifts.push(shift);
+      saveShifts(shifts);
+
+      state = 'idle';
+      startTimeMs = null;
+      elapsedBeforePauseMs = 0;
+      gpsBadge.textContent = 'Saved';
+      gpsBadge.className = 'badge';
+      renderControls();
+      updateLiveUI();
+    }
+
+    // ---------- Settings & History Drill-Down ----------
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalBody = document.getElementById('modalBody');
+    const backBtn = document.getElementById('backBtn');
+
+    let viewStack = [];
+
+    function openModal() {
+      viewStack = [{ view: 'settings' }];
+      renderView();
+      modalBackdrop.classList.add('open');
+    }
+
+    function closeModal() {
+      modalBackdrop.classList.remove('open');
+    }
+
+    function pushView(v) {
+      viewStack.push(v);
+      renderView();
+    }
+
+    function popView() {
+      if (viewStack.length > 1) {
+        viewStack.pop();
+        renderView();
+      }
+    }
+
+    document.getElementById('openSettingsBtn').onclick = openModal;
+    document.getElementById('closeModalBtn').onclick = closeModal;
+    backBtn.onclick = popView;
+    modalBackdrop.addEventListener('click', e => {
+      if (e.target === modalBackdrop) closeModal();
+    });
+
+    function getWeekOfMonth(dateObj) {
+      const day = dateObj.getDate();
+      return Math.ceil(day / 7);
+    }
+
+    function getWeekRangeLabel(year, monthIdx, weekNum) {
+      const startDay = (weekNum - 1) * 7 + 1;
+      const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+      const endDay = Math.min(weekNum * 7, daysInMonth);
+      const mShort = MONTH_NAMES[monthIdx].slice(0, 3);
+      return `${mShort} ${startDay}–${endDay}`;
+    }
+
+    function groupShiftsByYearMonthWeek() {
+      const shifts = loadShifts();
+      const tree = {};
+      for (const s of shifts) {
+        const d = s.timestamp ? new Date(s.timestamp) : new Date(s.date + 'T12:00:00');
+        const y = d.getFullYear();
+        const m = d.getMonth();
+        const w = getWeekOfMonth(d);
+
+        if (!tree[y]) tree[y] = { miles: 0, cost: 0, count: 0, months: {} };
+        if (!tree[y].months[m]) tree[y].months[m] = { miles: 0, cost: 0, count: 0, weeks: {} };
+        if (!tree[y].months[m].weeks[w]) tree[y].months[m].weeks[w] = { miles: 0, cost: 0, count: 0 };
+
+        const miles = Number(s.miles) || 0;
+        const cost = Number(s.fuelCost) || 0;
+
+        tree[y].miles += miles; tree[y].cost += cost; tree[y].count += 1;
+        tree[y].months[m].miles += miles; tree[y].months[m].cost += cost; tree[y].months[m].count += 1;
+        tree[y].months[m].weeks[w].miles += miles; tree[y].months[m].weeks[w].cost += cost; tree[y].months[m].weeks[w].count += 1;
+      }
+      return tree;
+    }
+
+    function renderView() {
+      const current = viewStack[viewStack.length - 1];
+      backBtn.style.display = viewStack.length > 1 ? 'inline-block' : 'none';
+
+      if (current.view === 'settings') {
+        modalTitle.textContent = 'Settings';
+        modalBody.innerHTML = `
+          <div class="nav-card" id="openHistoryCard">
+            <div>
+              <div class="nav-card-title">History</div>
+              <div class="nav-card-sub">View Year → Month → Week mileage & cost</div>
+            </div>
+            <div class="nav-arrow">›</div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="field">
+            <label>Fuel Price ($ / gallon)</label>
+            <input id="inpGas" type="number" step="0.01" value="${settings.gasPrice}" />
+          </div>
+          <div class="field">
+            <label>Vehicle MPG</label>
+            <input id="inpMpg" type="number" step="0.1" value="${settings.mpg}" />
+          </div>
+          <div class="field">
+            <label>IRS Mileage Rate ($ / mile)</label>
+            <input id="inpIrs" type="number" step="0.01" value="${settings.irsRate}" />
+          </div>
+          <button id="saveSettingsBtn" class="btn btn-start" style="width:100%;">Save Settings</button>
+        `;
+
+        document.getElementById('openHistoryCard').onclick = () => pushView({ view: 'years' });
+        document.getElementById('saveSettingsBtn').onclick = () => {
+          settings = {
+            gasPrice: parseFloat(document.getElementById('inpGas').value) || DEFAULT_SETTINGS.gasPrice,
+            mpg: parseFloat(document.getElementById('inpMpg').value) || DEFAULT_SETTINGS.mpg,
+            irsRate: parseFloat(document.getElementById('inpIrs').value) || DEFAULT_SETTINGS.irsRate
+          };
+          saveSettings(settings);
+          updateLiveUI();
+          const btn = document.getElementById('saveSettingsBtn');
+          btn.textContent = 'Saved ✓';
+          setTimeout(() => { btn.textContent = 'Save Settings'; }, 1200);
+        };
+        return;
+      }
+
+      const tree = groupShiftsByYearMonthWeek();
+
+      if (current.view === 'years') {
+        modalTitle.textContent = 'History';
+        const years = Object.keys(tree).sort((a, b) => b - a);
+        if (years.length === 0) {
+          modalBody.innerHTML = `<div class="empty">No shifts saved yet.<br/>Stop a shift to automatically log it under ${new Date().getFullYear()}.</div>`;
+          return;
+        }
+        modalBody.innerHTML = `<div class="breadcrumb">Settings › History</div>` + years.map(y => `
+          <div class="nav-card" data-year="${y}">
+            <div>
+              <div class="nav-card-title">${y}</div>
+              <div class="nav-card-sub">${tree[y].miles.toFixed(2)} mi · $${tree[y].cost.toFixed(2)} fuel · ${tree[y].count} shift${tree[y].count === 1 ? '' : 's'}</div>
+            </div>
+            <div class="nav-arrow">›</div>
+          </div>
+        `).join('');
+
+        modalBody.querySelectorAll('[data-year]').forEach(el => {
+          el.onclick = () => pushView({ view: 'months', year: Number(el.dataset.year) });
         });
         return;
       }
-      el('gpsStatus').textContent = 'Browser GPS';
-      webWatchId = navigator.geolocation.watchPosition(
-        (pos) => onLocation(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
-        (err) => { el('gpsStatus').textContent = `GPS err: ${err.code}`; },
-        { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
-      );
-    }
 
-    async function stopGps() {
-      const capBg = window.Capacitor?.Plugins?.BackgroundGeolocation;
-      if (window.Capacitor?.isNativePlatform?.() && capBg?.stop) {
-        try { await capBg.stop(); } catch {}
+      if (current.view === 'months') {
+        const y = current.year;
+        modalTitle.textContent = String(y);
+        const monthsObj = (tree[y] && tree[y].months) || {};
+        const months = Object.keys(monthsObj).map(Number).sort((a, b) => b - a);
+        modalBody.innerHTML = `<div class="breadcrumb">Settings › History › ${y}</div>` + months.map(m => `
+          <div class="nav-card" data-month="${m}">
+            <div>
+              <div class="nav-card-title">${MONTH_NAMES[m]}</div>
+              <div class="nav-card-sub">${monthsObj[m].miles.toFixed(2)} mi · $${monthsObj[m].cost.toFixed(2)} fuel · ${monthsObj[m].count} shift${monthsObj[m].count === 1 ? '' : 's'}</div>
+            </div>
+            <div class="nav-arrow">›</div>
+          </div>
+        `).join('');
+
+        modalBody.querySelectorAll('[data-month]').forEach(el => {
+          el.onclick = () => pushView({ view: 'weeks', year: y, month: Number(el.dataset.month) });
+        });
+        return;
       }
-      if (webWatchId !== null) {
-        navigator.geolocation.clearWatch(webWatchId);
-        webWatchId = null;
-      }
-    }
 
-    function updateButtons() {
-      const btn = el('primaryBtn');
-      const stopBtn = el('stopBtn');
-      btn.classList.remove('paused');
-      if (state.status === 'idle') {
-        btn.textContent = 'Start Shift';
-        stopBtn.disabled = true;
-      } else if (state.status === 'running') {
-        btn.textContent = 'Pause Shift';
-        btn.classList.add('paused');
-        stopBtn.disabled = false;
-      } else {
-        btn.textContent = 'Resume Shift';
-        stopBtn.disabled = false;
-      }
-    }
+      if (current.view === 'weeks') {
+        const y = current.year;
+        const m = current.month;
+        modalTitle.textContent = `${MONTH_NAMES[m]} ${y}`;
+        const weeksObj = (tree[y] && tree[y].months[m] && tree[y].months[m].weeks) || {};
+        const weeks = Object.keys(weeksObj).map(Number).sort((a, b) => a - b);
 
-    el('primaryBtn').addEventListener('click', async () => {
-      if (state.status === 'idle' || state.status === 'paused') {
-        state.status = 'running';
-        clearInterval(timerInterval);
-        timerInterval = setInterval(() => {
-          if (state.status === 'running') {
-            state.elapsedSec += 1;
-            renderCalcs();
-          }
-        }, 1000);
-        await startNativeOrWebGps();
-      } else {
-        state.status = 'paused';
-        clearInterval(timerInterval);
-        await stopGps();
-        el('gpsStatus').textContent = 'Paused';
-      }
-      updateButtons();
-      persist();
-    });
-
-    el('stopBtn').addEventListener('click', async () => {
-      state.status = 'idle';
-      clearInterval(timerInterval);
-      await stopGps();
-      el('gpsStatus').textContent = 'Saved';
-      updateButtons();
-      persist();
-    });
-
-    ['gasPrice', 'mpg', 'earnings'].forEach((id) => {
-      el(id).addEventListener('input', () => { renderCalcs(); persist(); });
-    });
-
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved) {
-      state = { ...state, ...saved.state, status: 'idle' };
-      if (saved.gasPrice) el('gasPrice').value = saved.gasPrice;
-      if (saved.mpg) el('mpg').value = saved.mpg;
-      if (saved.earnings) el('earnings').value = saved.earnings;
-      if (state.lastStateName) el('stateBadge').textContent = `State: ${state.lastStateName}`;
-      routeLine.setLatLngs(state.points.map((p) => [p.lat, p.lng]));
-      if (state.points.length) {
-        const last = state.points[state.points.length - 1];
-        map.setView([last.lat, last.lng], 14);
+        modalBody.innerHTML = `<div class="breadcrumb">Settings › History › ${y} › ${MONTH_NAMES[m]}</div>` + weeks.map(w => {
+          const data = weeksObj[w];
+          return `
+            <div class="week-card">
+              <div class="week-head">
+                <div class="week-title">Week ${w}</div>
+                <div class="week-range">${getWeekRangeLabel(y, m, w)}</div>
+              </div>
+              <div class="week-stats">
+                <div class="week-pill">
+                  <span>Mileage</span>
+                  <strong>${data.miles.toFixed(2)} mi</strong>
+                </div>
+                <div class="week-pill">
+                  <span>Fuel Cost</span>
+                  <strong>$${data.cost.toFixed(2)}</strong>
+                </div>
+                <div class="week-pill">
+                  <span>Shifts</span>
+                  <strong>${data.count}</strong>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
       }
     }
-    updateButtons();
-    renderCalcs();
+
+    renderControls();
+    updateLiveUI();
   </script>
 </body>
 </html>
