@@ -141,6 +141,30 @@ jobs:
           PY
           fi
 
+      - name: Add routeledger:// deep link to AndroidManifest.xml
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            python3 - <<'PY'
+          import re
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          txt = p.read_text(encoding="utf-8")
+          intent_filter = """
+              <intent-filter>
+                  <action android:name="android.intent.action.VIEW" />
+                  <category android:name="android.intent.category.DEFAULT" />
+                  <category android:name="android.intent.category.BROWSABLE" />
+                  <data android:scheme="routeledger" android:host="open" />
+              </intent-filter>"""
+          if 'android:scheme="routeledger"' not in txt:
+              m = re.search(r'(<activity\b[^>]*android:name="\.MainActivity"[^>]*>)', txt)
+              if m:
+                  txt = txt[:m.end()] + intent_filter + txt[m.end():]
+                  p.write_text(txt, encoding="utf-8")
+          PY
+          fi
+
       - name: Build debug APK
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug
