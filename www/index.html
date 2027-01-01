@@ -108,23 +108,24 @@
       padding: 12px; display: flex; flex-direction: column; gap: 10px;
       flex-shrink: 0; z-index: 10;
     }
-    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     .stat-box {
       background: var(--panel-2); border: 1px solid var(--border);
-      border-radius: 10px; padding: 8px 10px;
+      border-radius: 10px; padding: 8px 8px;
     }
-    .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; }
-    .stat-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
-    .btn-row { display: flex; gap: 8px; }
+    .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+    .stat-val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .btn-row { display: flex; gap: 6px; }
     .btn {
-      flex: 1; border: none; border-radius: 10px; padding: 12px;
-      font-size: 14px; font-weight: 700; cursor: pointer; color: #fff;
+      flex: 1; border: none; border-radius: 10px; padding: 11px 8px;
+      font-size: 13px; font-weight: 700; cursor: pointer; color: #fff;
       background: var(--panel-2); border: 1px solid var(--border);
     }
     .btn.primary { background: var(--green); color: #052e16; border-color: var(--green); }
     .btn.danger { background: var(--red); border-color: var(--red); }
     .btn.warn { background: var(--orange); color: #2b1800; border-color: var(--orange); }
     .btn.blue { background: var(--blue); border-color: var(--blue); }
+    .btn.active-mode { outline: 2px solid #fff; box-shadow: 0 0 12px rgba(245,158,11,0.55); }
     .btn.small { padding: 7px 10px; font-size: 12px; flex: none; }
 
     /* Calendar View */
@@ -165,6 +166,12 @@
       background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
       padding: 12px; margin-bottom: 10px;
     }
+    .collapse-head {
+      display: flex; justify-content: space-between; align-items: center;
+      cursor: pointer; user-select: none; font-weight: 700; font-size: 14px;
+    }
+    .collapse-body { margin-top: 8px; }
+    .collapse-body.collapsed { display: none; }
     .summary-strip {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px;
       font-size: 11px;
@@ -229,6 +236,19 @@
     .atlas-drawer.open { display: block; }
     .atlas-transcript { font-size: 13px; color: var(--text); margin: 6px 0; min-height: 20px; }
     .atlas-log { font-size: 11px; color: #a78bfa; margin-top: 4px; min-height: 14px; }
+
+    /* Floating Overlay Orb */
+    .floating-orb {
+      position: fixed; right: 18px; bottom: 170px; width: 54px; height: 54px;
+      border-radius: 50%; border: 2px solid #c4b5fd; z-index: 1800;
+      background: radial-gradient(circle at 30% 30%, #a78bfa, #3b82f6 55%, #1e1b4b);
+      color: #fff; font-size: 20px; font-weight: 800;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.65); cursor: pointer;
+      display: none; align-items: center; justify-content: center;
+      touch-action: none; user-select: none;
+    }
+    .floating-orb.visible { display: flex; }
+    .floating-orb.listening { animation: atlasPulse 1.1s infinite ease-in-out; }
   </style>
 </head>
 <body>
@@ -267,13 +287,19 @@
             <div id="hudMiles" class="stat-val">0.00 mi</div>
           </div>
           <div class="stat-box">
-            <div class="stat-label">Waiting For</div>
+            <div class="stat-label">Waiting</div>
             <div id="hudWait" class="stat-val">00:00</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Idle</div>
+            <div id="hudIdle" class="stat-val">00:00</div>
           </div>
         </div>
         <div class="btn-row">
-          <button id="startStopBtn" class="btn primary">Start Shift</button>
-          <button id="waitToggleBtn" class="btn warn" disabled>Waiting for Order</button>
+          <button id="startShiftBtn" class="btn primary">Start Shift</button>
+          <button id="waitToggleBtn" class="btn warn" disabled>Waiting</button>
+          <button id="idleToggleBtn" class="btn blue" disabled>Idle</button>
+          <button id="stopShiftBtn" class="btn danger" disabled>Stop Shift</button>
         </div>
       </div>
     </section>
@@ -303,9 +329,12 @@
           <div style="font-size:18px;font-weight:800;">History</div>
           <div style="font-size:11px;color:var(--muted);">Long-press any shift to delete</div>
         </div>
-        <div class="balance-pill">
-          <small>Current Balance</small>
-          <span id="historyBalance">$0.00</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button id="manualAddShiftBtn" class="btn small primary">+ Add Shift</button>
+          <div class="balance-pill">
+            <small>Current Balance</small>
+            <span id="historyBalance">$0.00</span>
+          </div>
         </div>
       </div>
       <div class="pad">
@@ -325,6 +354,10 @@
           <h3 style="margin:0 0 6px;">Atlas Live Voice (Full Access)</h3>
           <label>Gemini API Key (saved locally on device)</label>
           <input id="setGeminiKey" type="password" placeholder="AIza..." />
+          <label style="display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--text);">
+            <input id="setFloatingOrb" type="checkbox" style="width:auto;" />
+            <span>Show Draggable Floating Atlas Overlay Orb (Press &amp; Hold to Talk)</span>
+          </label>
           <div style="font-size:11px;color:var(--muted);margin-top:6px;">
             Atlas has full read, write, and navigation access across Map, Calendar, Bills, History, and Settings.
           </div>
@@ -372,6 +405,9 @@
     </section>
   </main>
 
+  <!-- Floating Draggable Overlay Orb -->
+  <button id="floatingOrbBtn" class="floating-orb" title="Hold to talk with Atlas">A</button>
+
   <!-- Atlas Voice Drawer -->
   <div id="atlasDrawer" class="atlas-drawer">
     <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -416,6 +452,35 @@
     <div class="btn-row">
       <button id="eosDiscardBtn" class="btn danger">Don't Save</button>
       <button id="eosSaveBtn" class="btn primary">Save to History</button>
+    </div>
+  </div>
+</div>
+
+<!-- Manual Shift Modal -->
+<div id="manualShiftModal" class="modal-backdrop">
+  <div class="modal">
+    <h3>Manual Shift Entry</h3>
+    <label>Date</label>
+    <input id="msDate" type="date" />
+    <label>Earnings ($)</label>
+    <input id="msEarnings" type="number" step="0.01" placeholder="0.00" />
+    <label>Platform / App (optional)</label>
+    <select id="msApp">
+      <option value="DoorDash">DoorDash</option>
+      <option value="Uber">Uber</option>
+      <option value="Spark">Walmart Spark</option>
+      <option value="Amazon Flex">Amazon Flex</option>
+      <option value="Other">Other</option>
+    </select>
+    <label>Miles (optional)</label>
+    <input id="msMiles" type="number" step="0.01" placeholder="Optional" />
+    <label>Time in Minutes (optional)</label>
+    <input id="msMinutes" type="number" step="1" placeholder="Optional" />
+    <label>Distribute to Bills (Current &amp; Next Month + Personal)</label>
+    <div id="msAllocList"></div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button id="msCancelBtn" class="btn">Cancel</button>
+      <button id="msSaveBtn" class="btn primary">Save Shift</button>
     </div>
   </div>
 </div>
@@ -468,7 +533,8 @@
   let savedBillNames = loadJSON(K_NAMES, []);
   let settings = loadJSON(K_SETTINGS, {
     fuelPrice: 3.15, mpg: 30, irsRate: 0.76,
-    atlasUrl: 'https://boostedhatch.github.io/Atlas/'
+    atlasUrl: 'https://boostedhatch.github.io/Atlas/',
+    floatingOrb: false
   });
 
   // ---------- Date Helpers ----------
@@ -570,11 +636,34 @@
   }
 
   // ---------- Map (OpenStreetMap + Dark Filter) & Shift Tracking ----------
+  const ROUTE_COLORS = ['#22c55e', '#38bdf8', '#f59e0b', '#e879f9', '#fb7185', '#a3e635'];
   let map = null;
   let activeLine = null;
+  let historyLines = [];
   let activeShift = null;
   let shiftTimer = null;
   let geoWatchId = null;
+
+  function routeColorForIndex(idx) {
+    return ROUTE_COLORS[idx % ROUTE_COLORS.length];
+  }
+
+  function renderHistoryRoutesOnMap() {
+    if (!map) return;
+    historyLines.forEach(l => map.removeLayer(l));
+    historyLines = [];
+    shifts.slice(0, 12).forEach((sh, idx) => {
+      if (Array.isArray(sh.coords) && sh.coords.length > 1) {
+        const line = L.polyline(sh.coords, {
+          color: routeColorForIndex(idx + 1),
+          weight: 3,
+          opacity: 0.65,
+          dashArray: '5,6'
+        }).addTo(map);
+        historyLines.push(line);
+      }
+    });
+  }
 
   function initMap() {
     if (typeof L === 'undefined') return;
@@ -583,7 +672,8 @@
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors', maxZoom: 19
       }).addTo(map);
-      activeLine = L.polyline([], { color: '#22c55e', weight: 4 }).addTo(map);
+      activeLine = L.polyline([], { color: routeColorForIndex(shifts.length), weight: 4 }).addTo(map);
+      renderHistoryRoutesOnMap();
       setTimeout(() => { map.invalidateSize(); }, 300);
     } catch (e) { console.error('Leaflet init error:', e); }
   }
@@ -601,112 +691,170 @@
       document.getElementById('hudTime').textContent = '00:00:00';
       document.getElementById('hudMiles').textContent = '0.00 mi';
       document.getElementById('hudWait').textContent = '00:00';
+      document.getElementById('hudIdle').textContent = '00:00';
       return;
     }
     const elapsed = (Date.now() - activeShift.startMs) / 1000;
     const waitLive = activeShift.waitSec + (activeShift.waiting ? (Date.now() - activeShift.waitStartMs) / 1000 : 0);
+    const idleLive = activeShift.idleSec + (activeShift.idle ? (Date.now() - activeShift.idleStartMs) / 1000 : 0);
     document.getElementById('hudTime').textContent = fmtDur(elapsed);
     document.getElementById('hudMiles').textContent = activeShift.miles.toFixed(2) + ' mi';
     document.getElementById('hudWait').textContent = fmtMMSS(waitLive);
+    document.getElementById('hudIdle').textContent = fmtMMSS(idleLive);
   }
 
   function startShiftAction() {
     if (activeShift) return false;
+    const color = routeColorForIndex(shifts.length);
     activeShift = {
       id: 'sh_' + Date.now(), date: todayISO(),
-      startMs: Date.now(), miles: 0, coords: [],
-      waiting: false, waitStartMs: 0, waitSec: 0
+      startMs: Date.now(), miles: 0, coords: [], color,
+      waiting: false, waitStartMs: 0, waitSec: 0,
+      idle: false, idleStartMs: 0, idleSec: 0
     };
-    if (activeLine) activeLine.setLatLngs([]);
-    document.getElementById('startStopBtn').textContent = 'End Shift';
-    document.getElementById('startStopBtn').className = 'btn danger';
+    if (activeLine) {
+      activeLine.setStyle({ color, weight: 4, opacity: 1, dashArray: null });
+      activeLine.setLatLngs([]);
+    }
+    document.getElementById('startShiftBtn').disabled = true;
+    document.getElementById('stopShiftBtn').disabled = false;
     document.getElementById('waitToggleBtn').disabled = false;
+    document.getElementById('idleToggleBtn').disabled = false;
     const pill = document.getElementById('shiftStatusPill');
     pill.textContent = 'Active'; pill.className = 'status-pill';
     shiftTimer = setInterval(updateHud, 1000);
     if (navigator.geolocation) {
       geoWatchId = navigator.geolocation.watchPosition(pos => {
+        if (!activeShift || activeShift.idle) return;
         const pt = [pos.coords.latitude, pos.coords.longitude];
         const prev = activeShift.coords[activeShift.coords.length - 1];
         if (prev) {
           const d = haversineMiles(prev, pt);
-          if (d >= 0.01 && d < 2) activeShift.miles += d;
+          if (d >= 0.005 && d < 2) activeShift.miles += d;
         }
         activeShift.coords.push(pt);
         if (activeLine) activeLine.addLatLng(pt);
         if (map) map.setView(pt, Math.max(map.getZoom(), 14));
-      }, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
+      }, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 });
     }
     return true;
   }
 
+  function settleDowntimeBuckets() {
+    if (!activeShift) return;
+    if (activeShift.waiting) {
+      activeShift.waitSec += (Date.now() - activeShift.waitStartMs) / 1000;
+      activeShift.waiting = false;
+    }
+    if (activeShift.idle) {
+      activeShift.idleSec += (Date.now() - activeShift.idleStartMs) / 1000;
+      activeShift.idle = false;
+    }
+  }
+
+  function syncDowntimeButtons() {
+    const waitBtn = document.getElementById('waitToggleBtn');
+    const idleBtn = document.getElementById('idleToggleBtn');
+    const pill = document.getElementById('shiftStatusPill');
+    if (!activeShift) {
+      waitBtn.classList.remove('active-mode');
+      idleBtn.classList.remove('active-mode');
+      return;
+    }
+    waitBtn.classList.toggle('active-mode', activeShift.waiting);
+    idleBtn.classList.toggle('active-mode', activeShift.idle);
+    if (activeShift.waiting) { pill.textContent = 'Waiting'; pill.className = 'status-pill'; }
+    else if (activeShift.idle) { pill.textContent = 'Idle'; pill.className = 'status-pill idle'; }
+    else { pill.textContent = 'Active'; pill.className = 'status-pill'; }
+  }
+
   function toggleWaitAction() {
     if (!activeShift) return null;
-    const btn = document.getElementById('waitToggleBtn');
     if (!activeShift.waiting) {
+      if (activeShift.idle) {
+        activeShift.idleSec += (Date.now() - activeShift.idleStartMs) / 1000;
+        activeShift.idle = false;
+      }
       activeShift.waiting = true;
       activeShift.waitStartMs = Date.now();
-      btn.textContent = 'Resume Driving';
-      btn.className = 'btn primary';
     } else {
       activeShift.waitSec += (Date.now() - activeShift.waitStartMs) / 1000;
       activeShift.waiting = false;
-      btn.textContent = 'Waiting for Order';
-      btn.className = 'btn warn';
     }
+    syncDowntimeButtons();
+    updateHud();
     return activeShift.waiting;
   }
 
-  document.getElementById('startStopBtn').onclick = () => {
-    if (!activeShift) {
-      startShiftAction();
-    } else {
-      clearInterval(shiftTimer);
-      if (geoWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(geoWatchId);
+  function toggleIdleAction() {
+    if (!activeShift) return null;
+    if (!activeShift.idle) {
       if (activeShift.waiting) {
         activeShift.waitSec += (Date.now() - activeShift.waitStartMs) / 1000;
         activeShift.waiting = false;
       }
-      activeShift.durationSec = Math.floor((Date.now() - activeShift.startMs) / 1000);
-      openEndOfShiftModal(activeShift);
+      activeShift.idle = true;
+      activeShift.idleStartMs = Date.now();
+    } else {
+      activeShift.idleSec += (Date.now() - activeShift.idleStartMs) / 1000;
+      activeShift.idle = false;
     }
-  };
+    syncDowntimeButtons();
+    updateHud();
+    return activeShift.idle;
+  }
 
+  function stopShiftAction() {
+    if (!activeShift) return;
+    clearInterval(shiftTimer);
+    if (geoWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(geoWatchId);
+    settleDowntimeBuckets();
+    activeShift.durationSec = Math.floor((Date.now() - activeShift.startMs) / 1000);
+    openEndOfShiftModal(activeShift);
+  }
+
+  document.getElementById('startShiftBtn').onclick = startShiftAction;
   document.getElementById('waitToggleBtn').onclick = toggleWaitAction;
+  document.getElementById('idleToggleBtn').onclick = toggleIdleAction;
+  document.getElementById('stopShiftBtn').onclick = stopShiftAction;
 
   // ---------- End-of-Shift Allocation ----------
   let pendingShift = null;
-  function openEndOfShiftModal(sh) {
-    pendingShift = sh;
-    const fuelCost = (sh.miles / (settings.mpg || 30)) * (settings.fuelPrice || 3.15);
-    document.getElementById('eosStats').innerHTML = `
-      <div class="summary-chip">Time<strong>${fmtDur(sh.durationSec)}</strong></div>
-      <div class="summary-chip">Miles<strong>${sh.miles.toFixed(1)}</strong></div>
-      <div class="summary-chip">Wait<strong>${fmtMMSS(sh.waitSec)}</strong></div>
-      <div class="summary-chip">Fuel<strong>${fmtMoney(fuelCost)}</strong></div>
-    `;
-    document.getElementById('eosEarnings').value = '';
+  function buildAllocationHtml(className = 'alloc-input') {
     const mk = monthKey(todayISO());
     const nmk = nextMonthKey(mk);
     const eligibleBills = bills
       .filter(b => monthKey(b.dueDate) === mk || monthKey(b.dueDate) === nmk)
       .sort((a,b) => a.dueDate.localeCompare(b.dueDate));
 
-    const list = document.getElementById('eosAllocList');
-    list.innerHTML = eligibleBills.map(b => `
+    return eligibleBills.map(b => `
       <div class="alloc-row">
         <div>
           <div style="font-weight:700;font-size:13px;">${b.name} <span style="color:var(--muted);font-weight:400;">(${b.dueDate})</span></div>
           <div style="font-size:11px;color:var(--muted);">Rem: ${fmtMoney(billRemaining(b))} • Today target: ${fmtMoney(billDailyTarget(b))}</div>
         </div>
-        <input type="number" step="0.01" data-bill-id="${b.id}" class="alloc-input" placeholder="0.00" />
+        <input type="number" step="0.01" data-bill-id="${b.id}" class="${className}" placeholder="0.00" />
       </div>
     `).join('') + `
       <div class="alloc-row">
         <div><div style="font-weight:700;font-size:13px;">Personal</div><div style="font-size:11px;color:var(--muted);">Keep unallocated</div></div>
-        <input type="number" step="0.01" data-bill-id="PERSONAL" class="alloc-input" placeholder="0.00" />
+        <input type="number" step="0.01" data-bill-id="PERSONAL" class="${className}" placeholder="0.00" />
       </div>
     `;
+  }
+
+  function openEndOfShiftModal(sh) {
+    pendingShift = sh;
+    const fuelCost = (sh.miles / (settings.mpg || 30)) * (settings.fuelPrice || 3.15);
+    const downtimeSec = (sh.waitSec || 0) + (sh.idleSec || 0);
+    document.getElementById('eosStats').innerHTML = `
+      <div class="summary-chip">Time<strong>${fmtDur(sh.durationSec)}</strong></div>
+      <div class="summary-chip">Wait/Idle<strong>${fmtMMSS(downtimeSec)}</strong></div>
+      <div class="summary-chip">Miles<strong>${sh.miles.toFixed(1)}</strong></div>
+      <div class="summary-chip">Fuel<strong>${fmtMoney(fuelCost)}</strong></div>
+    `;
+    document.getElementById('eosEarnings').value = '';
+    document.getElementById('eosAllocList').innerHTML = buildAllocationHtml('alloc-input');
     document.querySelectorAll('.alloc-input').forEach(inp => inp.oninput = updateAllocRemaining);
     document.getElementById('eosEarnings').oninput = updateAllocRemaining;
     updateAllocRemaining();
@@ -725,11 +873,12 @@
 
   function resetShiftUI() {
     activeShift = null; pendingShift = null;
-    document.getElementById('startStopBtn').textContent = 'Start Shift';
-    document.getElementById('startStopBtn').className = 'btn primary';
+    document.getElementById('startShiftBtn').disabled = false;
+    document.getElementById('stopShiftBtn').disabled = true;
     document.getElementById('waitToggleBtn').disabled = true;
-    document.getElementById('waitToggleBtn').textContent = 'Waiting for Order';
-    document.getElementById('waitToggleBtn').className = 'btn warn';
+    document.getElementById('idleToggleBtn').disabled = true;
+    document.getElementById('waitToggleBtn').classList.remove('active-mode');
+    document.getElementById('idleToggleBtn').classList.remove('active-mode');
     const pill = document.getElementById('shiftStatusPill');
     pill.textContent = 'Idle'; pill.className = 'status-pill idle';
     document.getElementById('eosModal').classList.remove('open');
@@ -762,9 +911,57 @@
     saveJSON(K_SHIFTS, shifts);
     saveJSON(K_BILLS, bills);
     resetShiftUI();
+    renderHistoryRoutesOnMap();
     renderBillsDropdown();
     renderHistory();
     renderCalendar();
+  };
+
+  // ---------- Manual Shift Modal (#17) ----------
+  document.getElementById('manualAddShiftBtn').onclick = () => {
+    document.getElementById('msDate').value = todayISO();
+    document.getElementById('msEarnings').value = '';
+    document.getElementById('msMiles').value = '';
+    document.getElementById('msMinutes').value = '';
+    document.getElementById('msAllocList').innerHTML = buildAllocationHtml('ms-alloc-input');
+    document.getElementById('manualShiftModal').classList.add('open');
+  };
+  document.getElementById('msCancelBtn').onclick = () => document.getElementById('manualShiftModal').classList.remove('open');
+  document.getElementById('msSaveBtn').onclick = () => {
+    const date = document.getElementById('msDate').value || todayISO();
+    const earnings = Number(document.getElementById('msEarnings').value || 0);
+    const app = document.getElementById('msApp').value || 'Other';
+    const miles = Number(document.getElementById('msMiles').value || 0);
+    const mins = Number(document.getElementById('msMinutes').value || 0);
+    const shId = 'sh_' + Date.now();
+    const allocs = [];
+    document.querySelectorAll('.ms-alloc-input').forEach(inp => {
+      const amt = Number(inp.value || 0);
+      if (amt > 0) {
+        const bid = inp.getAttribute('data-bill-id');
+        allocs.push({ billId: bid, amount: amt });
+        if (bid !== 'PERSONAL') {
+          const b = bills.find(x => x.id === bid);
+          if (b) {
+            b.payments = b.payments || [];
+            b.payments.push({ date, amount: amt, shiftId: shId });
+          }
+        }
+      }
+    });
+    const fuelCost = (miles / (settings.mpg || 30)) * (settings.fuelPrice || 3.15);
+    const irsDed = miles * (settings.irsRate || 0.76);
+    shifts.unshift({
+      id: shId, date, app, earnings, miles,
+      durationSec: Math.round(mins * 60),
+      waitSec: 0, idleSec: 0, coords: [],
+      color: routeColorForIndex(shifts.length),
+      fuelCost, irsDed, allocations: allocs
+    });
+    saveJSON(K_SHIFTS, shifts);
+    saveJSON(K_BILLS, bills);
+    document.getElementById('manualShiftModal').classList.remove('open');
+    renderBillsDropdown(); renderHistory(); renderCalendar();
   };
 
   // ---------- Quick Bills Dropdown ----------
@@ -939,7 +1136,7 @@
     r.readAsText(file);
   };
 
-  // ---------- History View ----------
+  // ---------- History View (Nested Collapsible Month > Week > Day > Shift) ----------
   let hFilter = 'day';
   document.querySelectorAll('[data-hfilter]').forEach(btn => {
     btn.onclick = () => {
@@ -950,43 +1147,108 @@
     };
   });
 
+  function sumMetrics(list) {
+    return {
+      earn: list.reduce((s,x)=>s+Number(x.earnings||0),0),
+      miles: list.reduce((s,x)=>s+Number(x.miles||0),0),
+      irs: list.reduce((s,x)=>s+Number(x.irsDed||0),0),
+      fuel: list.reduce((s,x)=>s+Number(x.fuelCost||0),0)
+    };
+  }
+
+  function renderStrip(m) {
+    return `
+      <div class="summary-strip">
+        <div class="summary-chip">Earned<strong>${fmtMoney(m.earn)}</strong></div>
+        <div class="summary-chip">Miles<strong>${m.miles.toFixed(1)}</strong></div>
+        <div class="summary-chip">IRS Ded<strong>${fmtMoney(m.irs)}</strong></div>
+        <div class="summary-chip">Fuel<strong>${fmtMoney(m.fuel)}</strong></div>
+      </div>
+    `;
+  }
+
   function renderHistory() {
     document.getElementById('historyBalance').textContent = fmtMoney(computeCurrentBalance());
-    const groups = {};
-    shifts.forEach(s => {
-      const k = hFilter === 'day' ? s.date : (hFilter === 'week' ? weekStartISO(s.date) : monthKey(s.date));
-      (groups[k] = groups[k] || []).push(s);
-    });
-    const keys = Object.keys(groups).sort((a,b) => b.localeCompare(a));
     const el = document.getElementById('historyList');
-    if (!keys.length) { el.innerHTML = `<div class="card" style="color:var(--muted);">No shifts saved yet.</div>`; return; }
-    el.innerHTML = keys.map(k => {
-      const list = groups[k];
-      const earn = list.reduce((s,x)=>s+Number(x.earnings||0),0);
-      const miles = list.reduce((s,x)=>s+Number(x.miles||0),0);
-      const irs = list.reduce((s,x)=>s+Number(x.irsDed||0),0);
-      const fuel = list.reduce((s,x)=>s+Number(x.fuelCost||0),0);
+    if (!shifts.length) { el.innerHTML = `<div class="card" style="color:var(--muted);">No shifts saved yet.</div>`; return; }
+
+    const months = {};
+    shifts.forEach(s => {
+      const mk = monthKey(s.date);
+      const wk = weekStartISO(s.date);
+      (months[mk] = months[mk] || {});
+      (months[mk][wk] = months[mk][wk] || {});
+      (months[mk][wk][s.date] = months[mk][wk][s.date] || []).push(s);
+    });
+
+    const mKeys = Object.keys(months).sort((a,b) => b.localeCompare(a));
+    el.innerHTML = mKeys.map(mk => {
+      const weeks = months[mk];
+      const mShifts = Object.values(weeks).flatMap(days => Object.values(days).flat());
+      const mCollapsed = hFilter === 'month' ? false : false;
+      const wKeys = Object.keys(weeks).sort((a,b) => b.localeCompare(a));
       return `
         <div class="card">
-          <strong>${hFilter === 'week' ? 'Week of ' + k : k}</strong>
-          <div class="summary-strip">
-            <div class="summary-chip">Earned<strong>${fmtMoney(earn)}</strong></div>
-            <div class="summary-chip">Miles<strong>${miles.toFixed(1)}</strong></div>
-            <div class="summary-chip">IRS Ded<strong>${fmtMoney(irs)}</strong></div>
-            <div class="summary-chip">Fuel<strong>${fmtMoney(fuel)}</strong></div>
+          <div class="collapse-head" data-toggle="m_${mk}">
+            <span>▾ Month: ${mk}</span>
+            <span style="color:var(--green);">${fmtMoney(sumMetrics(mShifts).earn)}</span>
           </div>
-          ${list.map(sh => `
-            <div class="shift-item" data-shift-id="${sh.id}">
-              <div class="shift-item-top">
-                <span>${sh.date} • ${sh.app || 'Shift'}</span>
-                <span style="color:var(--green);">${fmtMoney(sh.earnings)}</span>
-              </div>
-              <div class="shift-item-sub">${sh.miles.toFixed(2)} mi • Time ${fmtDur(sh.durationSec||0)} • Wait ${fmtMMSS(sh.waitSec||0)}</div>
-            </div>
-          `).join('')}
+          ${renderStrip(sumMetrics(mShifts))}
+          <div class="collapse-body ${mCollapsed?'collapsed':''}" id="m_${mk}">
+            ${wKeys.map(wk => {
+              const days = weeks[wk];
+              const wShifts = Object.values(days).flat();
+              const wCollapsed = hFilter === 'month';
+              const dKeys = Object.keys(days).sort((a,b) => b.localeCompare(a));
+              return `
+                <div class="card" style="margin-top:8px;background:var(--panel-2);">
+                  <div class="collapse-head" data-toggle="w_${mk}_${wk}">
+                    <span>▾ Week of ${wk}</span>
+                    <span>${fmtMoney(sumMetrics(wShifts).earn)}</span>
+                  </div>
+                  ${renderStrip(sumMetrics(wShifts))}
+                  <div class="collapse-body ${wCollapsed?'collapsed':''}" id="w_${mk}_${wk}">
+                    ${dKeys.map(dk => {
+                      const dShifts = days[dk];
+                      const dCollapsed = hFilter !== 'day';
+                      return `
+                        <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+                          <div class="collapse-head" data-toggle="d_${dk}">
+                            <span>▾ ${dk} (${dShifts.length})</span>
+                            <span>${fmtMoney(sumMetrics(dShifts).earn)}</span>
+                          </div>
+                          <div class="collapse-body ${dCollapsed?'collapsed':''}" id="d_${dk}">
+                            ${dShifts.map(sh => {
+                              const down = (sh.waitSec || 0) + (sh.idleSec || 0);
+                              return `
+                                <div class="shift-item" data-shift-id="${sh.id}">
+                                  <div class="shift-item-top">
+                                    <span>${sh.date} • ${sh.app || 'Shift'}</span>
+                                    <span style="color:var(--green);">${fmtMoney(sh.earnings)}</span>
+                                  </div>
+                                  <div class="shift-item-sub">${sh.miles.toFixed(2)} mi • Time ${fmtDur(sh.durationSec||0)} • Wait/Idle ${fmtMMSS(down)}</div>
+                                </div>
+                              `;
+                            }).join('')}
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
         </div>
       `;
     }).join('');
+
+    el.querySelectorAll('[data-toggle]').forEach(head => {
+      head.onclick = () => {
+        const body = document.getElementById(head.getAttribute('data-toggle'));
+        if (body) body.classList.toggle('collapsed');
+      };
+    });
 
     el.querySelectorAll('.shift-item').forEach(row => {
       let pressTimer = null;
@@ -995,7 +1257,7 @@
           const id = row.getAttribute('data-shift-id');
           if (confirm('Delete this shift permanently?')) {
             shifts = shifts.filter(s => s.id !== id);
-            saveJSON(K_SHIFTS, shifts); renderHistory();
+            saveJSON(K_SHIFTS, shifts); renderHistory(); renderHistoryRoutesOnMap();
           }
         }, 650);
       };
@@ -1010,8 +1272,13 @@
   }
 
   // ---------- Settings & Backups ----------
+  function syncFloatingOrbVisibility() {
+    const orb = document.getElementById('floatingOrbBtn');
+    orb.classList.toggle('visible', Boolean(settings.floatingOrb));
+  }
   function syncSettingsInputs() {
     document.getElementById('setGeminiKey').value = localStorage.getItem(K_GEMINI_KEY) || '';
+    document.getElementById('setFloatingOrb').checked = Boolean(settings.floatingOrb);
     document.getElementById('setFuelPrice').value = settings.fuelPrice;
     document.getElementById('setMpg').value = settings.mpg;
     document.getElementById('setIrsRate').value = settings.irsRate;
@@ -1019,14 +1286,19 @@
   }
   document.getElementById('saveGeminiKeyBtn').onclick = () => {
     localStorage.setItem(K_GEMINI_KEY, document.getElementById('setGeminiKey').value.trim());
-    alert('Atlas Gemini Live voice key saved!');
+    settings.floatingOrb = document.getElementById('setFloatingOrb').checked;
+    saveJSON(K_SETTINGS, settings);
+    syncFloatingOrbVisibility();
+    alert('Atlas Gemini Live voice key & overlay setting saved!');
   };
   document.getElementById('saveSettingsBtn').onclick = () => {
     settings.fuelPrice = Number(document.getElementById('setFuelPrice').value || 3.15);
     settings.mpg = Number(document.getElementById('setMpg').value || 30);
     settings.irsRate = Number(document.getElementById('setIrsRate').value || 0.76);
     settings.atlasUrl = document.getElementById('setAtlasUrl').value.trim();
+    settings.floatingOrb = document.getElementById('setFloatingOrb').checked;
     saveJSON(K_SETTINGS, settings);
+    syncFloatingOrbVisibility();
     alert('Settings saved!');
   };
   document.getElementById('backupJsonBtn').onclick = () => downloadFile(`routeledger-backup-${todayISO()}.json`, JSON.stringify({ exportedAt: new Date().toISOString(), shifts, bills, notes, savedBillNames, settings }, null, 2), 'application/json');
@@ -1043,15 +1315,15 @@
         if (Array.isArray(d.savedBillNames)) savedBillNames = d.savedBillNames;
         if (d.settings) settings = { ...settings, ...d.settings };
         saveJSON(K_SHIFTS, shifts); saveJSON(K_BILLS, bills); saveJSON(K_NOTES, notes); saveJSON(K_NAMES, savedBillNames); saveJSON(K_SETTINGS, settings);
-        syncSettingsInputs(); renderCalendar(); renderBillsDropdown(); renderHistory();
+        syncSettingsInputs(); syncFloatingOrbVisibility(); renderCalendar(); renderBillsDropdown(); renderHistory();
         alert('Backup restored!');
       } catch { alert('Invalid backup JSON file.'); }
     };
     r.readAsText(file);
   };
   document.getElementById('exportCsvBtn').onclick = () => {
-    const header = 'date,app,miles,durationSec,waitSec,earnings,fuelCost,irsDed\n';
-    const rows = shifts.map(s => `${s.date},${s.app||''},${s.miles.toFixed(2)},${s.durationSec||0},${Math.round(s.waitSec||0)},${s.earnings||0},${(s.fuelCost||0).toFixed(2)},${(s.irsDed||0).toFixed(2)}`).join('\n');
+    const header = 'date,app,miles,durationSec,waitSec,idleSec,earnings,fuelCost,irsDed\n';
+    const rows = shifts.map(s => `${s.date},${s.app||''},${s.miles.toFixed(2)},${s.durationSec||0},${Math.round(s.waitSec||0)},${Math.round(s.idleSec||0)},${s.earnings||0},${(s.fuelCost||0).toFixed(2)},${(s.irsDed||0).toFixed(2)}`).join('\n');
     downloadFile(`routeledger-shifts-${todayISO()}.csv`, header + rows, 'text/csv');
   };
 
@@ -1182,6 +1454,11 @@
         parameters: { type: 'OBJECT', properties: {} }
       },
       {
+        name: 'toggle_idle',
+        description: 'Toggle the Idle downtime timer during an active shift.',
+        parameters: { type: 'OBJECT', properties: {} }
+      },
+      {
         name: 'update_settings',
         description: 'Update RouteLedger fuel price, MPG, IRS mileage rate, or Atlas URL.',
         parameters: {
@@ -1228,7 +1505,8 @@
         started: new Date(activeShift.startMs).toISOString(),
         miles: Number(activeShift.miles.toFixed(2)),
         elapsedSec: Math.floor((Date.now() - activeShift.startMs) / 1000),
-        waiting: activeShift.waiting
+        waiting: activeShift.waiting,
+        idle: activeShift.idle
       } : null,
       bills: bills.map(b => ({
         id: b.id, name: b.name, dueDate: b.dueDate, amount: b.amount,
@@ -1243,6 +1521,7 @@
         id: s.id, date: s.date, app: s.app, earnings: s.earnings,
         miles: Number((s.miles || 0).toFixed(2)),
         durationSec: s.durationSec || 0, waitSec: Math.round(s.waitSec || 0),
+        idleSec: Math.round(s.idleSec || 0),
         fuelCost: Number((s.fuelCost || 0).toFixed(2)),
         irsDed: Number((s.irsDed || 0).toFixed(2))
       })),
@@ -1338,6 +1617,8 @@
           earnings, miles,
           durationSec: Math.round(Number(args.durationMinutes || 0) * 60),
           waitSec: Math.round(Number(args.waitMinutes || 0) * 60),
+          idleSec: 0, coords: [],
+          color: routeColorForIndex(shifts.length),
           fuelCost, irsDed, allocations: []
         };
         shifts.unshift(sh);
@@ -1350,7 +1631,7 @@
         shifts = shifts.filter(s => s.id !== args.shiftId);
         if (shifts.length === before) return { ok: false, error: 'Shift ID not found' };
         saveJSON(K_SHIFTS, shifts);
-        renderHistory();
+        renderHistory(); renderHistoryRoutesOnMap();
         return { ok: true, deleted: args.shiftId };
       }
       if (name === 'start_shift') {
@@ -1362,6 +1643,11 @@
         const state = toggleWaitAction();
         if (state === null) return { ok: false, error: 'No active shift running.' };
         return { ok: true, waitingForOrder: state };
+      }
+      if (name === 'toggle_idle') {
+        const state = toggleIdleAction();
+        if (state === null) return { ok: false, error: 'No active shift running.' };
+        return { ok: true, idle: state };
       }
       if (name === 'update_settings') {
         if (args.fuelPrice !== undefined) settings.fuelPrice = Number(args.fuelPrice);
@@ -1385,6 +1671,7 @@
 
   // ---------- ATLAS GEMINI LIVE VOICE ENGINE ----------
   const atlasBtn = document.getElementById('atlasOrbBtn');
+  const floatingOrbBtn = document.getElementById('floatingOrbBtn');
   const atlasDrawer = document.getElementById('atlasDrawer');
   const atlasOut = document.getElementById('atlasTranscript');
 
@@ -1446,6 +1733,7 @@
     ws.onopen = async () => {
       isSessionActive = true;
       atlasBtn.classList.add('listening');
+      floatingOrbBtn.classList.add('listening');
       ws.send(JSON.stringify({
         setup: {
           model: 'models/gemini-live-1',
@@ -1453,7 +1741,7 @@
           tools: ATLAS_TOOLS,
           systemInstruction: {
             parts: [{
-              text: `You are Atlas running directly inside RouteLedger with FULL read, write, and navigation access across every tab (Map & Shift, Calendar, Bills, History, Settings). Today is ${todayISO()}. Always use your tool functions to inspect real data (get_routeledger_snapshot) before answering questions about balance, bills, shifts, or totals, and use switch_view, add_bill, record_bill_payment, delete_bill, add_note, delete_note, add_manual_shift, delete_shift, start_shift, toggle_waiting_for_order, and update_settings whenever the user asks you to act. Keep spoken answers concise and natural.`
+              text: `You are Atlas running directly inside RouteLedger with FULL read, write, and navigation access across every tab (Map & Shift, Calendar, Bills, History, Settings). Today is ${todayISO()}. Always use your tool functions to inspect real data (get_routeledger_snapshot) before answering questions about balance, bills, shifts, or totals, and use switch_view, add_bill, record_bill_payment, delete_bill, add_note, delete_note, add_manual_shift, delete_shift, start_shift, toggle_waiting_for_order, toggle_idle, and update_settings whenever the user asks you to act. Keep spoken answers concise and natural.`
             }]
           }
         }
@@ -1486,7 +1774,6 @@
       let data;
       try { data = JSON.parse(event.data instanceof Blob ? await event.data.text() : event.data); } catch (_) { return; }
 
-      // Handle Gemini Live Tool Calls
       if (data.toolCall?.functionCalls) {
         const responses = data.toolCall.functionCalls.map(fc => ({
           id: fc.id,
@@ -1517,6 +1804,7 @@
     if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
     if (ws) { try { ws.close(); } catch (_) {} ws = null; }
     atlasBtn.classList.remove('listening');
+    floatingOrbBtn.classList.remove('listening');
   }
 
   function handleAtlasText(raw) {
@@ -1542,6 +1830,34 @@
   }
 
   atlasBtn.addEventListener('click', () => isSessionActive ? endLiveSession() : startLiveSession());
+
+  // Draggable + Press-and-Hold Floating Orb (#15)
+  let orbDrag = null, orbMoved = false;
+  floatingOrbBtn.addEventListener('pointerdown', (e) => {
+    orbMoved = false;
+    orbDrag = { startX: e.clientX, startY: e.clientY, left: floatingOrbBtn.offsetLeft, top: floatingOrbBtn.offsetTop };
+    floatingOrbBtn.setPointerCapture(e.pointerId);
+    if (!isSessionActive) startLiveSession();
+  });
+  floatingOrbBtn.addEventListener('pointermove', (e) => {
+    if (!orbDrag) return;
+    const dx = e.clientX - orbDrag.startX, dy = e.clientY - orbDrag.startY;
+    if (Math.hypot(dx, dy) > 8) orbMoved = true;
+    if (orbMoved) {
+      floatingOrbBtn.style.left = Math.max(8, Math.min(window.innerWidth - 64, orbDrag.left + dx)) + 'px';
+      floatingOrbBtn.style.top = Math.max(60, Math.min(window.innerHeight - 130, orbDrag.top + dy)) + 'px';
+      floatingOrbBtn.style.right = 'auto';
+      floatingOrbBtn.style.bottom = 'auto';
+    }
+  });
+  const endOrbPress = () => {
+    if (!orbDrag) return;
+    orbDrag = null;
+    if (isSessionActive) endLiveSession();
+  };
+  floatingOrbBtn.addEventListener('pointerup', endOrbPress);
+  floatingOrbBtn.addEventListener('pointercancel', endOrbPress);
+
   document.getElementById('atlasCloseBtn').onclick = () => { endLiveSession(); atlasDrawer.classList.remove('open'); };
   document.getElementById('atlasSendBtn').onclick = () => {
     const inp = document.getElementById('atlasTextInput');
@@ -1554,6 +1870,7 @@
   // Init
   initMap();
   syncSettingsInputs();
+  syncFloatingOrbVisibility();
   renderBillsDropdown();
   renderCalendar();
   renderHistory();
