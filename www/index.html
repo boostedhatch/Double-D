@@ -718,7 +718,7 @@
     prompt('Copy this backup text and save it in Samsung Notes:', content);
   }
 
-  // ---------- Zero-CDN 3D Natural Landscape Map Engine ----------
+  // ---------- Zero-CDN 3D Natural Landscape Map Engine (Live GPS Locked) ----------
   const ROUTE_COLORS = ['#22c55e', '#38bdf8', '#f59e0b', '#e879f9', '#fb7185', '#a3e635'];
   const THEMES = {
     day: {
@@ -750,17 +750,6 @@
     }
   };
 
-  const SC_STREETS = [
-    { start: 0, end: 180, name: 'I-26 E' },
-    { start: 180, end: 360, name: 'US-17 / N Main St' },
-    { start: 360, end: 540, name: 'Trolley Rd' },
-    { start: 540, end: 720, name: 'Dorchester Rd' },
-    { start: 720, end: 900, name: 'Ashley Phosphate Rd' },
-    { start: 900, end: 1080, name: 'Rivers Ave' },
-    { start: 1080, end: 1260, name: 'Meeting St' },
-    { start: 1260, end: 1600, name: 'I-26 W' }
-  ];
-
   const mapCanvas = document.getElementById('mapCanvas3d');
   const mapCtx = mapCanvas.getContext('2d');
   const mapErrBanner = document.getElementById('mapErrBanner');
@@ -768,6 +757,7 @@
   let activeShift = null;
   let shiftTimer = null;
   let geoWatchId = null;
+  let idleGeoWatchId = null;
   let liveGpsOrigin = [33.0185, -80.1756];
   let liveRouteCoords = [];
   let activeRouteLabel = '';
@@ -775,7 +765,14 @@
   const mapState = {
     theme: 'day',
     camMode: 'follow', // 'follow' | 'north' | 'free'
-    driveDist: 0,
+    hasLiveGps: false,
+    originLat: 33.0185,
+    originLon: -80.1756,
+    gpsX: 0,
+    gpsZ: 0,
+    prevGpsX: 0,
+    prevGpsZ: 0,
+    gpsHeadingRad: 0, // 0 = North (-Z)
     yaw: 0,
     targetYaw: 0,
     pitch: 0.72,
@@ -785,7 +782,8 @@
     lastFrameMs: performance.now(),
     animId: null,
     props: [],
-    routePoints3d: []
+    routePoints3d: [],
+    trailPoints3d: []
   };
 
   function seedLandscapeProps() {
@@ -803,20 +801,57 @@
         x, z,
         w: 18 + rand() * 24,
         d: 18 + rand() * 24,
-        h: isBldg ? 24 + rand() * 58 : 16 + rand() * 14,
+        h: isBldg ? 24 + rand() * 52 : 16 + rand() * 14,
         r: 10 + rand() * 9
       });
     }
     mapState.props = props;
   }
 
-  function loopPoint(dist) {
-    const L = 1600;
-    const t = ((dist % L) + L) % L / L;
-    const a = t * Math.PI * 2;
-    const x = Math.sin(a) * 320 + Math.sin(a * 2) * 55;
-    const z = Math.cos(a) * 320 - Math.cos(a * 3) * 45;
+  function gpsToWorld(lat, lon) {
+    // 1 deg lat ~ 111,139 m; scaled so 1 world unit ~ 2 meters
+    const scale = 5500;
+    const x = (lon - mapState.originLon) * scale * Math.cos(mapState.originLat * Math.PI / 180);
+    const z = -(lat - mapState.originLat) * scale;
     return { x, z };
+  }
+
+  function applyLiveGpsFix(pos) {
+    const lat = pos.coords.latitude;
+    const lon = pos.coords.longitude;
+    liveGpsOrigin = [lat, lon];
+
+    if (!mapState.hasLiveGps) {
+      mapState.hasLiveGps = true;
+      mapState.originLat = lat;
+      mapState.originLon = lon;
+      mapState.gpsX = 0;
+      mapState.gpsZ = 0;
+      mapState.prevGpsX = 0;
+      mapState.prevGpsZ = 0;
+      return;
+    }
+
+    const w = gpsToWorld(lat, lon);
+    const dx = w.x - mapState.gpsX;
+    const dz = w.z - mapState.gpsZ;
+    if (Math.hypot(dx, dz) > 0.25) {
+      mapState.prevGpsX = mapState.gpsX;
+      mapState.prevGpsZ = mapState.gpsZ;
+      mapState.gpsX = w.x;
+      mapState.gpsZ = w.z;
+
+      if (activeShift && !activeShift.idle) {
+        mapState.trailPoints3d.push({ x: w.x, z: w.z });
+        if (mapState.trailPoints3d.length > 600) mapState.trailPoints3d.shift();
+      }
+    }
+
+    if (pos.coords.heading !== null && !Number.isNaN(pos.coords.heading)) {
+      mapState.gpsHeadingRad = pos.coords.heading * Math.PI / 180;
+    } else if (Math.hypot(dx, dz) > 0.6) {
+      mapState.gpsHeadingRad = Math.atan2(dx, -dz);
+    }
   }
 
   function shortestAngleDiff(a, b) {
@@ -858,73 +893,68 @@
     };
   }
 
-  function getCurrentStreetName(dist) {
-    const mod = ((dist % 1600) + 1600) % 1600;
-    const hit = SC_STREETS.find(st => mod >= st.start && mod < st.end);
-    return hit ? hit.name : 'SC Corridor';
-  }
-
-  function drawRoadLoop(ctx, th, camX, camZ, yaw, pitch, dist, w, h) {
-    const steps = 160;
-    const pts = [];
-    for (let i = 0; i <= steps; i++) {
-      const p = loopPoint((i / steps) * 1600);
-      const pr = project3D(p.x, 0.5, p.z, camX, camZ, yaw, pitch, dist, w, h);
-      pts.push({ p, pr });
-    }
-    // Outer curb
+  function drawRoadGrid(ctx, th, camX, camZ, yaw, pitch, dist, w, h) {
+    const gx = Math.round(camX / 260) * 260;
+    const gz = Math.round(camZ / 260) * 260;
     ctx.save();
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = th.roadEdge;
-    ctx.lineWidth = 28;
-    ctx.beginPath();
-    let started = false;
-    for (const item of pts) {
-      if (!item.pr) { started = false; continue; }
-      if (!started) { ctx.moveTo(item.pr.sx, item.pr.sy); started = true; }
-      else ctx.lineTo(item.pr.sx, item.pr.sy);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const drawRoadSeg = (x1, z1, x2, z2) => {
+      const p1 = project3D(x1, 0.5, z1, camX, camZ, yaw, pitch, dist, w, h);
+      const p2 = project3D(x2, 0.5, z2, camX, camZ, yaw, pitch, dist, w, h);
+      if (!p1 || !p2) return;
+      ctx.strokeStyle = th.roadEdge;
+      ctx.lineWidth = 24;
+      ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke();
+      ctx.strokeStyle = th.roadFill;
+      ctx.lineWidth = 18;
+      ctx.stroke();
+      ctx.setLineDash([12, 12]);
+      ctx.strokeStyle = th.roadLine;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    };
+
+    for (let i = -2; i <= 2; i++) {
+      const offset = i * 260;
+      drawRoadSeg(gx - 780, gz + offset, gx + 780, gz + offset);
+      drawRoadSeg(gx + offset, gz - 780, gx + offset, gz + 780);
     }
-    ctx.stroke();
-
-    // Asphalt
-    ctx.strokeStyle = th.roadFill;
-    ctx.lineWidth = 22;
-    ctx.stroke();
-
-    // Center line
-    ctx.setLineDash([14, 14]);
-    ctx.strokeStyle = th.roadLine;
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
     ctx.restore();
   }
 
-  function drawActiveRouteOverlay(ctx, camX, camZ, yaw, pitch, dist, w, h) {
-    if (!mapState.routePoints3d.length) return;
+  function drawPolyline3D(ctx, pts, color, width, camX, camZ, yaw, pitch, dist, w, h) {
+    if (!pts || pts.length < 2) return;
     ctx.save();
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-    ctx.lineWidth = 14;
+    ctx.lineWidth = width + 5;
     ctx.beginPath();
     let started = false;
-    for (const p of mapState.routePoints3d) {
+    for (const p of pts) {
       const pr = project3D(p.x, 1.4, p.z, camX, camZ, yaw, pitch, dist, w, h);
       if (!pr) { started = false; continue; }
       if (!started) { ctx.moveTo(pr.sx, pr.sy); started = true; }
       else ctx.lineTo(pr.sx, pr.sy);
     }
     ctx.stroke();
-    ctx.strokeStyle = '#10b981';
-    ctx.lineWidth = 8;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
     ctx.stroke();
     ctx.restore();
   }
 
-  function drawVehiclePuck(ctx, th, vWorld, nextWorld, camX, camZ, yaw, pitch, dist, w, h) {
-    const vPr = project3D(vWorld.x, 2.2, vWorld.z, camX, camZ, yaw, pitch, dist, w, h);
-    const nPr = project3D(nextWorld.x, 2.2, nextWorld.z, camX, camZ, yaw, pitch, dist, w, h);
+  function drawVehiclePuck(ctx, th, vx, vz, camX, camZ, yaw, pitch, dist, w, h) {
+    const fwdX = Math.sin(mapState.gpsHeadingRad);
+    const fwdZ = -Math.cos(mapState.gpsHeadingRad);
+    const vPr = project3D(vx, 2.2, vz, camX, camZ, yaw, pitch, dist, w, h);
+    const nPr = project3D(vx + fwdX * 14, 2.2, vz + fwdZ * 14, camX, camZ, yaw, pitch, dist, w, h);
+
     const sx = vPr ? vPr.sx : w * 0.5;
-    const sy = vPr ? vPr.sy : h * 0.58;
+    const sy = vPr ? vPr.sy : h * 0.56;
     let angle = -Math.PI / 2;
     if (vPr && nPr) angle = Math.atan2(nPr.sy - vPr.sy, nPr.sx - vPr.sx);
 
@@ -933,8 +963,8 @@
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
 
-    // Halo
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
+    // Pulsing halo
+    ctx.fillStyle = mapState.hasLiveGps ? 'rgba(16, 185, 129, 0.25)' : 'rgba(59, 130, 246, 0.24)';
     ctx.beginPath();
     ctx.arc(sx, sy, pulse, 0, Math.PI * 2);
     ctx.fill();
@@ -948,7 +978,7 @@
     // Directional chevron puck
     ctx.translate(sx, sy);
     ctx.rotate(angle);
-    ctx.fillStyle = '#10b981';
+    ctx.fillStyle = mapState.hasLiveGps ? '#10b981' : '#3b82f6';
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 3.5;
     ctx.beginPath();
@@ -961,25 +991,27 @@
     ctx.stroke();
     ctx.restore();
 
-    // Current street badge directly below puck
-    const street = getCurrentStreetName(mapState.driveDist);
+    // Status pill directly below puck
+    const label = activeRouteLabel
+      ? activeRouteLabel
+      : (mapState.hasLiveGps ? 'Live GPS Locked' : 'GPS Acquiring…');
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.font = '700 12px -apple-system, BlinkMacSystemFont, sans-serif';
-    const textW = ctx.measureText(street).width;
+    const textW = ctx.measureText(label).width;
     const padX = 12, boxW = textW + padX * 2, boxH = 24;
     const bx = sx - boxW * 0.5, by = sy + 30;
     ctx.fillStyle = th.pillBg;
     ctx.beginPath();
     ctx.roundRect(bx, by, boxW, boxH, 12);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(16,185,129,0.65)';
+    ctx.strokeStyle = mapState.hasLiveGps ? 'rgba(16,185,129,0.65)' : 'rgba(59,130,246,0.65)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
     ctx.fillStyle = th.pillFg;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(street, sx, by + boxH * 0.5);
+    ctx.fillText(label, sx, by + boxH * 0.5);
     ctx.restore();
   }
 
@@ -993,15 +1025,11 @@
     const h = Math.max(1, rect.height);
     const th = THEMES[mapState.theme] || THEMES.day;
 
-    const moving = !activeShift || !activeShift.idle;
-    if (moving) mapState.driveDist += dt * 48;
-
-    const vWorld = loopPoint(mapState.driveDist);
-    const nextWorld = loopPoint(mapState.driveDist + 14);
-    const roadHeading = Math.atan2(nextWorld.x - vWorld.x, nextWorld.z - vWorld.z);
+    const vx = mapState.gpsX;
+    const vz = mapState.gpsZ;
 
     if (mapState.camMode === 'follow') {
-      mapState.targetYaw = -roadHeading;
+      mapState.targetYaw = -mapState.gpsHeadingRad;
       mapState.panX += (0 - mapState.panX) * Math.min(1, dt * 6);
       mapState.panZ += (0 - mapState.panZ) * Math.min(1, dt * 6);
     } else if (mapState.camMode === 'north') {
@@ -1011,11 +1039,10 @@
     }
 
     mapState.yaw += shortestAngleDiff(mapState.yaw, mapState.targetYaw) * Math.min(1, dt * 7);
-    const camX = vWorld.x + mapState.panX;
-    const camZ = vWorld.z + mapState.panZ;
+    const camX = vx + mapState.panX;
+    const camZ = vz + mapState.panZ;
 
     try {
-      // Sky background strictly above horizon
       const horizonY = h * 0.34;
       const skyGrad = mapCtx.createLinearGradient(0, 0, 0, horizonY + 40);
       skyGrad.addColorStop(0, th.skyTop);
@@ -1027,9 +1054,15 @@
       mapCtx.fillStyle = th.ground;
       mapCtx.fillRect(0, horizonY, w, h - horizonY);
 
+      // Clip all ground/road/prop layers to terrain area so nothing floats in the sky
+      mapCtx.save();
+      mapCtx.beginPath();
+      mapCtx.rect(0, horizonY, w, h - horizonY);
+      mapCtx.clip();
+
       // River ribbon
-      const r1 = project3D(camX - 700, 0, camZ + 120, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
-      const r2 = project3D(camX + 700, 0, camZ + 180, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+      const r1 = project3D(camX - 700, 0, camZ + 180, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+      const r2 = project3D(camX + 700, 0, camZ + 240, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
       if (r1 && r2) {
         mapCtx.save();
         mapCtx.strokeStyle = th.bank; mapCtx.lineWidth = 76; mapCtx.beginPath();
@@ -1039,20 +1072,21 @@
         mapCtx.restore();
       }
 
-      drawRoadLoop(mapCtx, th, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
-      drawActiveRouteOverlay(mapCtx, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+      drawRoadGrid(mapCtx, th, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+      drawPolyline3D(mapCtx, mapState.trailPoints3d, activeShift ? activeShift.color : '#38bdf8', 6, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+      drawPolyline3D(mapCtx, mapState.routePoints3d, '#10b981', 8, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
 
-      // Depth-sorted trees & buildings
+      // Depth-sorted trees & buildings grounded on terrain
       const props = [];
       for (const prp of mapState.props) {
         const base = project3D(prp.x, 0, prp.z, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
-        if (!base || base.camDist > 920) continue;
+        if (!base || base.camDist > 880 || base.sy <= horizonY) continue;
         props.push({ prp, base });
       }
       props.sort((a, b) => b.base.camDist - a.base.camDist);
 
       for (const { prp, base } of props) {
-        const alpha = Math.max(0.15, Math.min(1, 1 - (base.camDist - 420) / 500));
+        const alpha = Math.max(0.2, Math.min(1, 1 - (base.camDist - 420) / 460));
         mapCtx.save();
         mapCtx.globalAlpha = alpha;
         if (prp.type === 'tree') {
@@ -1064,18 +1098,24 @@
         } else {
           const top = project3D(prp.x, prp.h, prp.z, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
           if (top) {
-            const bw = Math.max(10, prp.w * base.scale * 0.45);
-            const bh = Math.max(8, base.sy - top.sy);
-            mapCtx.fillStyle = th.bldgSide;
-            mapCtx.fillRect(base.sx - bw * 0.5, top.sy, bw, bh);
-            mapCtx.fillStyle = th.bldgTop;
-            mapCtx.fillRect(base.sx - bw * 0.5, top.sy - 5, bw, 7);
+            const topY = Math.max(horizonY, top.sy);
+            const botY = Math.min(h, base.sy);
+            const bh = botY - topY;
+            if (bh > 2) {
+              const bw = Math.max(10, prp.w * base.scale * 0.45);
+              mapCtx.fillStyle = th.bldgSide;
+              mapCtx.fillRect(base.sx - bw * 0.5, topY, bw, bh);
+              mapCtx.fillStyle = th.bldgTop;
+              mapCtx.fillRect(base.sx - bw * 0.5, topY, bw, Math.min(7, bh));
+            }
           }
         }
         mapCtx.restore();
       }
+      mapCtx.restore();
 
-      drawVehiclePuck(mapCtx, th, vWorld, nextWorld, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+      // Puck on topmost unclipped layer
+      drawVehiclePuck(mapCtx, th, vx, vz, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
       mapErrBanner.style.display = 'none';
     } catch (err) {
       mapErrBanner.style.display = 'block';
@@ -1133,8 +1173,8 @@
   // Nominatim + OSRM routing with local 3D fallback
   function buildFallbackRoute3D(label) {
     const pts = [];
-    for (let i = 0; i <= 24; i++) {
-      pts.push(loopPoint(mapState.driveDist + i * 28));
+    for (let i = 0; i <= 16; i++) {
+      pts.push({ x: mapState.gpsX + Math.sin(i * 0.25) * 45, z: mapState.gpsZ - i * 32 });
     }
     mapState.routePoints3d = pts;
     activeRouteLabel = label;
@@ -1172,10 +1212,7 @@
       const stride = Math.max(1, Math.floor(liveRouteCoords.length / 26));
       for (let i = 0; i < liveRouteCoords.length; i += stride) {
         const [lat, lon] = liveRouteCoords[i];
-        sampled.push({
-          x: (lon - liveGpsOrigin[1]) * 4800,
-          z: -(lat - liveGpsOrigin[0]) * 4800
-        });
+        sampled.push(gpsToWorld(lat, lon));
       }
       if (sampled.length > 1) mapState.routePoints3d = sampled;
       document.getElementById('routeBannerText').textContent = `${q} · ${miles} mi · ${mins} min`;
@@ -1190,6 +1227,7 @@
   document.getElementById('routeClearBtn').onclick = () => {
     mapState.routePoints3d = [];
     liveRouteCoords = [];
+    activeRouteLabel = '';
     document.getElementById('routeAddressInput').value = '';
     document.getElementById('routeBanner').classList.remove('visible');
   };
@@ -1204,13 +1242,19 @@
     };
   });
 
-  function renderHistoryRoutesOnMap() {
-    // History routes are persisted in shifts[] and rendered in History & backups
+  function startPassiveGps() {
+    if (!navigator.geolocation || idleGeoWatchId !== null) return;
+    idleGeoWatchId = navigator.geolocation.watchPosition(
+      pos => applyLiveGpsFix(pos),
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+    );
   }
 
   function initMap() {
     seedLandscapeProps();
     resizeMapCanvas();
+    startPassiveGps();
     if (!mapState.animId) {
       mapState.lastFrameMs = performance.now();
       mapState.animId = requestAnimationFrame(renderMap3DFrame);
@@ -1246,6 +1290,7 @@
   function startShiftAction() {
     if (activeShift) return false;
     const color = ROUTE_COLORS[shifts.length % ROUTE_COLORS.length];
+    mapState.trailPoints3d = [];
     activeShift = {
       id: 'sh_' + Date.now(), date: todayISO(),
       startMs: Date.now(), miles: 0, coords: [], color,
@@ -1261,9 +1306,9 @@
     shiftTimer = setInterval(updateHud, 1000);
     if (navigator.geolocation) {
       geoWatchId = navigator.geolocation.watchPosition(pos => {
+        applyLiveGpsFix(pos);
         if (!activeShift || activeShift.idle) return;
         const pt = [pos.coords.latitude, pos.coords.longitude];
-        liveGpsOrigin = pt;
         const prev = activeShift.coords[activeShift.coords.length - 1];
         if (prev) {
           const d = haversineMiles(prev, pt);
@@ -1342,7 +1387,10 @@
   function stopShiftAction() {
     if (!activeShift) return;
     clearInterval(shiftTimer);
-    if (geoWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(geoWatchId);
+    if (geoWatchId !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(geoWatchId);
+      geoWatchId = null;
+    }
     settleDowntimeBuckets();
     activeShift.durationSec = Math.floor((Date.now() - activeShift.startMs) / 1000);
     openEndOfShiftModal(activeShift);
