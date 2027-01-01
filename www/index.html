@@ -718,37 +718,47 @@
     prompt('Copy this backup text and save it in Samsung Notes:', content);
   }
 
-  // ---------- Zero-CDN 3D Natural Landscape Map Engine (Live GPS Locked) ----------
+  // ---------- Zero-CDN 3D Corridor Map Engine (1st-Pic Look + Live GPS Lock) ----------
   const ROUTE_COLORS = ['#22c55e', '#38bdf8', '#f59e0b', '#e879f9', '#fb7185', '#a3e635'];
   const THEMES = {
     day: {
       skyTop: '#7cb5e8', skyBot: '#d9ecfa',
-      ground: '#7fa86f', groundAlt: '#739d63',
+      ground: '#7fa86f', groundPatch: '#6d985f',
       river: '#5b9bd5', bank: '#cbb98d',
-      roadEdge: '#cbd5e1', roadFill: '#334155', roadLine: '#facc15',
-      bldgSide: '#94a3b8', bldgTop: '#e2e8f0',
+      roadEdge: '#e2e8f0', roadFill: '#334155', roadLine: '#facc15',
+      bldgSide: '#cbd5e1', bldgTop: '#f8fafc',
       treeDark: '#2f6b3a', treeLight: '#4d9354',
-      pillBg: 'rgba(15,23,42,0.88)', pillFg: '#f8fafc'
+      pillBg: 'rgba(15,23,42,0.9)', pillFg: '#f8fafc'
     },
     dusk: {
       skyTop: '#3b3363', skyBot: '#e08e6d',
-      ground: '#4a6856', groundAlt: '#3f594a',
+      ground: '#4a6856', groundPatch: '#3d5848',
       river: '#3a668a', bank: '#8c7264',
       roadEdge: '#94a3b8', roadFill: '#242d3d', roadLine: '#fbbf24',
       bldgSide: '#475569', bldgTop: '#94a3b8',
       treeDark: '#1e3f32', treeLight: '#33634d',
-      pillBg: 'rgba(24,18,43,0.9)', pillFg: '#fde68a'
+      pillBg: 'rgba(24,18,43,0.92)', pillFg: '#fde68a'
     },
     dark: {
       skyTop: '#0b1020', skyBot: '#1e293b',
-      ground: '#172521', groundAlt: '#121d1a',
+      ground: '#172521', groundPatch: '#111c19',
       river: '#16354d', bank: '#2c353d',
       roadEdge: '#475569', roadFill: '#0f172a', roadLine: '#38bdf8',
       bldgSide: '#1e293b', bldgTop: '#334155',
       treeDark: '#0f291e', treeLight: '#1c4734',
-      pillBg: 'rgba(9,13,24,0.92)', pillFg: '#e2e8f0'
+      pillBg: 'rgba(9,13,24,0.94)', pillFg: '#e2e8f0'
     }
   };
+
+  const SC_STREETS = [
+    { start: 0, end: 220, name: 'I-26 E' },
+    { start: 220, end: 440, name: 'US-17 / N Main St' },
+    { start: 440, end: 660, name: 'Trolley Rd' },
+    { start: 660, end: 880, name: 'Dorchester Rd' },
+    { start: 880, end: 1100, name: 'Ashley Phosphate Rd' },
+    { start: 1100, end: 1320, name: 'Rivers Ave' },
+    { start: 1320, end: 1600, name: 'Meeting St' }
+  ];
 
   const mapCanvas = document.getElementById('mapCanvas3d');
   const mapCtx = mapCanvas.getContext('2d');
@@ -770,13 +780,12 @@
     originLon: -80.1756,
     gpsX: 0,
     gpsZ: 0,
-    prevGpsX: 0,
-    prevGpsZ: 0,
-    gpsHeadingRad: 0, // 0 = North (-Z)
+    gpsHeadingRad: 0.35,
+    loopAnchorDist: 0,
     yaw: 0,
     targetYaw: 0,
-    pitch: 0.72,
-    dist: 260,
+    pitch: 0.62,
+    dist: 245,
     panX: 0,
     panZ: 0,
     lastFrameMs: performance.now(),
@@ -786,34 +795,56 @@
     trailPoints3d: []
   };
 
-  function seedLandscapeProps() {
+  function loopPoint(dist) {
+    const L = 1600;
+    const t = ((dist % L) + L) % L / L;
+    const a = t * Math.PI * 2;
+    const x = Math.sin(a) * 320 + Math.sin(a * 2) * 60;
+    const z = Math.cos(a) * 320 - Math.cos(a * 3) * 48;
+    return { x, z };
+  }
+
+  function seedCorridorProps() {
     const props = [];
-    let s = 1337;
+    let s = 4242;
     const rand = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
-    for (let i = 0; i < 95; i++) {
-      const ang = rand() * Math.PI * 2;
-      const rad = 110 + rand() * 520;
-      const x = Math.cos(ang) * rad;
-      const z = Math.sin(ang) * rad;
-      const isBldg = i % 4 === 0;
+    for (let i = 0; i < 84; i++) {
+      const dist = (i / 84) * 1600;
+      const p = loopPoint(dist);
+      const n = loopPoint(dist + 8);
+      const tx = n.x - p.x, tz = n.z - p.z;
+      const len = Math.hypot(tx, tz) || 1;
+      const nx = -tz / len, nz = tx / len;
+      const side = i % 2 === 0 ? 1 : -1;
+      const offset = side * (62 + rand() * 145);
+      const isBldg = i % 5 === 0;
       props.push({
         type: isBldg ? 'bldg' : 'tree',
-        x, z,
-        w: 18 + rand() * 24,
-        d: 18 + rand() * 24,
-        h: isBldg ? 24 + rand() * 52 : 16 + rand() * 14,
-        r: 10 + rand() * 9
+        x: p.x + nx * offset,
+        z: p.z + nz * offset,
+        w: 30 + rand() * 24,
+        h: isBldg ? 30 + rand() * 38 : 18 + rand() * 14,
+        r: 12 + rand() * 9
       });
     }
     mapState.props = props;
   }
 
   function gpsToWorld(lat, lon) {
-    // 1 deg lat ~ 111,139 m; scaled so 1 world unit ~ 2 meters
     const scale = 5500;
     const x = (lon - mapState.originLon) * scale * Math.cos(mapState.originLat * Math.PI / 180);
     const z = -(lat - mapState.originLat) * scale;
     return { x, z };
+  }
+
+  function findNearestLoopDist(wx, wz) {
+    let bestDist = 0, bestSq = Infinity;
+    for (let d = 0; d < 1600; d += 16) {
+      const p = loopPoint(d);
+      const sq = (p.x - wx) ** 2 + (p.z - wz) ** 2;
+      if (sq < bestSq) { bestSq = sq; bestDist = d; }
+    }
+    return bestDist;
   }
 
   function applyLiveGpsFix(pos) {
@@ -825,32 +856,31 @@
       mapState.hasLiveGps = true;
       mapState.originLat = lat;
       mapState.originLon = lon;
-      mapState.gpsX = 0;
-      mapState.gpsZ = 0;
-      mapState.prevGpsX = 0;
-      mapState.prevGpsZ = 0;
+      const startLoop = loopPoint(0);
+      mapState.gpsX = startLoop.x;
+      mapState.gpsZ = startLoop.z;
+      mapState.loopAnchorDist = 0;
       return;
     }
 
-    const w = gpsToWorld(lat, lon);
-    const dx = w.x - mapState.gpsX;
-    const dz = w.z - mapState.gpsZ;
-    if (Math.hypot(dx, dz) > 0.25) {
-      mapState.prevGpsX = mapState.gpsX;
-      mapState.prevGpsZ = mapState.gpsZ;
-      mapState.gpsX = w.x;
-      mapState.gpsZ = w.z;
+    const delta = gpsToWorld(lat, lon);
+    const startLoop = loopPoint(0);
+    const wx = startLoop.x + delta.x;
+    const wz = startLoop.z + delta.z;
+    const prevX = mapState.gpsX, prevZ = mapState.gpsZ;
+    mapState.gpsX = wx;
+    mapState.gpsZ = wz;
+    mapState.loopAnchorDist = findNearestLoopDist(wx, wz);
 
-      if (activeShift && !activeShift.idle) {
-        mapState.trailPoints3d.push({ x: w.x, z: w.z });
-        if (mapState.trailPoints3d.length > 600) mapState.trailPoints3d.shift();
-      }
+    if (activeShift && !activeShift.idle && Math.hypot(wx - prevX, wz - prevZ) > 0.4) {
+      mapState.trailPoints3d.push({ x: wx, z: wz });
+      if (mapState.trailPoints3d.length > 600) mapState.trailPoints3d.shift();
     }
 
     if (pos.coords.heading !== null && !Number.isNaN(pos.coords.heading)) {
       mapState.gpsHeadingRad = pos.coords.heading * Math.PI / 180;
-    } else if (Math.hypot(dx, dz) > 0.6) {
-      mapState.gpsHeadingRad = Math.atan2(dx, -dz);
+    } else if (Math.hypot(wx - prevX, wz - prevZ) > 0.8) {
+      mapState.gpsHeadingRad = Math.atan2(wx - prevX, -(wz - prevZ));
     }
   }
 
@@ -882,60 +912,94 @@
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     const ry = wy * cp - rz * sp;
     const camDist = dist + wy * sp + rz * cp;
-    if (camDist <= 12) return null;
-    const fov = Math.min(w, h) * 0.92;
+    if (camDist <= 14) return null;
+    const fov = Math.min(w, h) * 0.96;
     const scale = fov / camDist;
     return {
       sx: w * 0.5 + rx * scale,
-      sy: h * 0.56 - ry * scale,
+      sy: h * 0.58 - ry * scale,
       scale,
       camDist
     };
   }
 
-  function drawRoadGrid(ctx, th, camX, camZ, yaw, pitch, dist, w, h) {
-    const gx = Math.round(camX / 260) * 260;
-    const gz = Math.round(camZ / 260) * 260;
+  function getCurrentStreetName(dist) {
+    const mod = ((dist % 1600) + 1600) % 1600;
+    const hit = SC_STREETS.find(st => mod >= st.start && mod < st.end);
+    return hit ? hit.name : 'I-26 E';
+  }
+
+  function drawCurvingHighway(ctx, th, camX, camZ, yaw, pitch, dist, w, h) {
+    const steps = 140;
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const p = loopPoint((i / steps) * 1600);
+      const pr = project3D(p.x, 0.6, p.z, camX, camZ, yaw, pitch, dist, w, h);
+      pts.push(pr);
+    }
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-
-    const drawRoadSeg = (x1, z1, x2, z2) => {
-      const p1 = project3D(x1, 0.5, z1, camX, camZ, yaw, pitch, dist, w, h);
-      const p2 = project3D(x2, 0.5, z2, camX, camZ, yaw, pitch, dist, w, h);
-      if (!p1 || !p2) return;
-      ctx.strokeStyle = th.roadEdge;
-      ctx.lineWidth = 24;
-      ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke();
-      ctx.strokeStyle = th.roadFill;
-      ctx.lineWidth = 18;
-      ctx.stroke();
-      ctx.setLineDash([12, 12]);
-      ctx.strokeStyle = th.roadLine;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.setLineDash([]);
-    };
-
-    for (let i = -2; i <= 2; i++) {
-      const offset = i * 260;
-      drawRoadSeg(gx - 780, gz + offset, gx + 780, gz + offset);
-      drawRoadSeg(gx + offset, gz - 780, gx + offset, gz + 780);
+    ctx.strokeStyle = th.roadEdge;
+    ctx.lineWidth = 34;
+    ctx.beginPath();
+    let started = false;
+    for (const pr of pts) {
+      if (!pr) { started = false; continue; }
+      if (!started) { ctx.moveTo(pr.sx, pr.sy); started = true; }
+      else ctx.lineTo(pr.sx, pr.sy);
     }
+    ctx.stroke();
+
+    ctx.strokeStyle = th.roadFill;
+    ctx.lineWidth = 27;
+    ctx.stroke();
+
+    ctx.setLineDash([14, 14]);
+    ctx.strokeStyle = th.roadLine;
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRiverCorridor(ctx, th, camX, camZ, yaw, pitch, dist, w, h) {
+    const pts = [];
+    for (let i = -8; i <= 8; i++) {
+      const t = i * 95;
+      const rx = t;
+      const rz = 210 + Math.sin(i * 0.45) * 65;
+      pts.push(project3D(rx, 0.2, rz, camX, camZ, yaw, pitch, dist, w, h));
+    }
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = th.bank;
+    ctx.lineWidth = 96;
+    ctx.beginPath();
+    let started = false;
+    for (const pr of pts) {
+      if (!pr) { started = false; continue; }
+      if (!started) { ctx.moveTo(pr.sx, pr.sy); started = true; }
+      else ctx.lineTo(pr.sx, pr.sy);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = th.river;
+    ctx.lineWidth = 72;
+    ctx.stroke();
     ctx.restore();
   }
 
   function drawPolyline3D(ctx, pts, color, width, camX, camZ, yaw, pitch, dist, w, h) {
     if (!pts || pts.length < 2) return;
     ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(255,255,255,0.88)';
     ctx.lineWidth = width + 5;
     ctx.beginPath();
     let started = false;
     for (const p of pts) {
-      const pr = project3D(p.x, 1.4, p.z, camX, camZ, yaw, pitch, dist, w, h);
+      const pr = project3D(p.x, 1.5, p.z, camX, camZ, yaw, pitch, dist, w, h);
       if (!pr) { started = false; continue; }
       if (!started) { ctx.moveTo(pr.sx, pr.sy); started = true; }
       else ctx.lineTo(pr.sx, pr.sy);
@@ -947,42 +1011,32 @@
     ctx.restore();
   }
 
-  function drawVehiclePuck(ctx, th, vx, vz, camX, camZ, yaw, pitch, dist, w, h) {
-    const fwdX = Math.sin(mapState.gpsHeadingRad);
-    const fwdZ = -Math.cos(mapState.gpsHeadingRad);
-    const vPr = project3D(vx, 2.2, vz, camX, camZ, yaw, pitch, dist, w, h);
-    const nPr = project3D(vx + fwdX * 14, 2.2, vz + fwdZ * 14, camX, camZ, yaw, pitch, dist, w, h);
-
+  function drawVehiclePuck(ctx, th, vx, vz, nextX, nextZ, camX, camZ, yaw, pitch, dist, w, h) {
+    const vPr = project3D(vx, 2.4, vz, camX, camZ, yaw, pitch, dist, w, h);
+    const nPr = project3D(nextX, 2.4, nextZ, camX, camZ, yaw, pitch, dist, w, h);
     const sx = vPr ? vPr.sx : w * 0.5;
-    const sy = vPr ? vPr.sy : h * 0.56;
+    const sy = vPr ? vPr.sy : h * 0.58;
     let angle = -Math.PI / 2;
     if (vPr && nPr) angle = Math.atan2(nPr.sy - vPr.sy, nPr.sx - vPr.sx);
 
-    const pulse = 22 + Math.sin(performance.now() * 0.006) * 4;
+    const pulse = 24 + Math.sin(performance.now() * 0.006) * 4;
     ctx.save();
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
 
-    // Pulsing halo
     ctx.fillStyle = mapState.hasLiveGps ? 'rgba(16, 185, 129, 0.25)' : 'rgba(59, 130, 246, 0.24)';
-    ctx.beginPath();
-    ctx.arc(sx, sy, pulse, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(sx, sy, pulse, 0, Math.PI * 2); ctx.fill();
 
-    // Ground shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-    ctx.beginPath();
-    ctx.ellipse(sx, sy + 6, 18, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(sx, sy + 7, 20, 11, 0, 0, Math.PI * 2); ctx.fill();
 
-    // Directional chevron puck
     ctx.translate(sx, sy);
     ctx.rotate(angle);
     ctx.fillStyle = mapState.hasLiveGps ? '#10b981' : '#3b82f6';
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.moveTo(22, 0);
+    ctx.moveTo(23, 0);
     ctx.lineTo(-14, -14);
     ctx.lineTo(-7, 0);
     ctx.lineTo(-14, 14);
@@ -991,10 +1045,10 @@
     ctx.stroke();
     ctx.restore();
 
-    // Status pill directly below puck
     const label = activeRouteLabel
       ? activeRouteLabel
-      : (mapState.hasLiveGps ? 'Live GPS Locked' : 'GPS Acquiring…');
+      : (mapState.hasLiveGps ? getCurrentStreetName(mapState.loopAnchorDist) : 'GPS Acquiring…');
+
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.font = '700 12px -apple-system, BlinkMacSystemFont, sans-serif';
@@ -1002,15 +1056,11 @@
     const padX = 12, boxW = textW + padX * 2, boxH = 24;
     const bx = sx - boxW * 0.5, by = sy + 30;
     ctx.fillStyle = th.pillBg;
-    ctx.beginPath();
-    ctx.roundRect(bx, by, boxW, boxH, 12);
-    ctx.fill();
+    ctx.beginPath(); ctx.roundRect(bx, by, boxW, boxH, 12); ctx.fill();
     ctx.strokeStyle = mapState.hasLiveGps ? 'rgba(16,185,129,0.65)' : 'rgba(59,130,246,0.65)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
+    ctx.lineWidth = 1.2; ctx.stroke();
     ctx.fillStyle = th.pillFg;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(label, sx, by + boxH * 0.5);
     ctx.restore();
   }
@@ -1027,9 +1077,12 @@
 
     const vx = mapState.gpsX;
     const vz = mapState.gpsZ;
+    const aheadLoop = loopPoint(mapState.loopAnchorDist + 18);
+    const loopHeading = Math.atan2(aheadLoop.x - loopPoint(mapState.loopAnchorDist).x, -(aheadLoop.z - loopPoint(mapState.loopAnchorDist).z));
+    const heading = mapState.hasLiveGps ? mapState.gpsHeadingRad : loopHeading;
 
     if (mapState.camMode === 'follow') {
-      mapState.targetYaw = -mapState.gpsHeadingRad;
+      mapState.targetYaw = -heading;
       mapState.panX += (0 - mapState.panX) * Math.min(1, dt * 6);
       mapState.panZ += (0 - mapState.panZ) * Math.min(1, dt * 6);
     } else if (mapState.camMode === 'north') {
@@ -1043,79 +1096,69 @@
     const camZ = vz + mapState.panZ;
 
     try {
-      const horizonY = h * 0.34;
-      const skyGrad = mapCtx.createLinearGradient(0, 0, 0, horizonY + 40);
+      const horizonY = h * 0.28;
+      const skyGrad = mapCtx.createLinearGradient(0, 0, 0, horizonY + 36);
       skyGrad.addColorStop(0, th.skyTop);
       skyGrad.addColorStop(1, th.skyBot);
       mapCtx.fillStyle = skyGrad;
       mapCtx.fillRect(0, 0, w, h);
 
-      // Matte rolling terrain base
       mapCtx.fillStyle = th.ground;
       mapCtx.fillRect(0, horizonY, w, h - horizonY);
 
-      // Clip all ground/road/prop layers to terrain area so nothing floats in the sky
       mapCtx.save();
       mapCtx.beginPath();
       mapCtx.rect(0, horizonY, w, h - horizonY);
       mapCtx.clip();
 
-      // River ribbon
-      const r1 = project3D(camX - 700, 0, camZ + 180, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
-      const r2 = project3D(camX + 700, 0, camZ + 240, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
-      if (r1 && r2) {
-        mapCtx.save();
-        mapCtx.strokeStyle = th.bank; mapCtx.lineWidth = 76; mapCtx.beginPath();
-        mapCtx.moveTo(r1.sx, r1.sy); mapCtx.lineTo(r2.sx, r2.sy); mapCtx.stroke();
-        mapCtx.strokeStyle = th.river; mapCtx.lineWidth = 58; mapCtx.beginPath();
-        mapCtx.moveTo(r1.sx, r1.sy); mapCtx.lineTo(r2.sx, r2.sy); mapCtx.stroke();
-        mapCtx.restore();
-      }
-
-      drawRoadGrid(mapCtx, th, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+      drawRiverCorridor(mapCtx, th, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+      drawCurvingHighway(mapCtx, th, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
       drawPolyline3D(mapCtx, mapState.trailPoints3d, activeShift ? activeShift.color : '#38bdf8', 6, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
       drawPolyline3D(mapCtx, mapState.routePoints3d, '#10b981', 8, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
 
-      // Depth-sorted trees & buildings grounded on terrain
       const props = [];
       for (const prp of mapState.props) {
         const base = project3D(prp.x, 0, prp.z, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
-        if (!base || base.camDist > 880 || base.sy <= horizonY) continue;
+        if (!base || base.camDist > 780 || base.sy <= horizonY) continue;
         props.push({ prp, base });
       }
       props.sort((a, b) => b.base.camDist - a.base.camDist);
 
       for (const { prp, base } of props) {
-        const alpha = Math.max(0.2, Math.min(1, 1 - (base.camDist - 420) / 460));
+        const alpha = Math.max(0.25, Math.min(1, 1 - (base.camDist - 420) / 360));
         mapCtx.save();
         mapCtx.globalAlpha = alpha;
         if (prp.type === 'tree') {
-          const rad = Math.max(4, prp.r * base.scale * 0.45);
+          const rad = Math.max(5, prp.r * base.scale * 0.55);
           mapCtx.fillStyle = th.treeDark;
-          mapCtx.beginPath(); mapCtx.arc(base.sx, base.sy - rad * 1.1, rad * 1.15, 0, Math.PI * 2); mapCtx.fill();
+          mapCtx.beginPath(); mapCtx.arc(base.sx, base.sy - rad * 1.1, rad * 1.2, 0, Math.PI * 2); mapCtx.fill();
           mapCtx.fillStyle = th.treeLight;
-          mapCtx.beginPath(); mapCtx.arc(base.sx - rad * 0.2, base.sy - rad * 1.35, rad * 0.85, 0, Math.PI * 2); mapCtx.fill();
+          mapCtx.beginPath(); mapCtx.arc(base.sx - rad * 0.25, base.sy - rad * 1.35, rad * 0.85, 0, Math.PI * 2); mapCtx.fill();
         } else {
           const top = project3D(prp.x, prp.h, prp.z, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
-          if (top) {
-            const topY = Math.max(horizonY, top.sy);
-            const botY = Math.min(h, base.sy);
-            const bh = botY - topY;
-            if (bh > 2) {
-              const bw = Math.max(10, prp.w * base.scale * 0.45);
-              mapCtx.fillStyle = th.bldgSide;
-              mapCtx.fillRect(base.sx - bw * 0.5, topY, bw, bh);
-              mapCtx.fillStyle = th.bldgTop;
-              mapCtx.fillRect(base.sx - bw * 0.5, topY, bw, Math.min(7, bh));
-            }
+          if (top && top.sy > horizonY * 0.85) {
+            const bw = Math.max(18, prp.w * base.scale * 0.65);
+            const bh = Math.max(12, base.sy - top.sy);
+            mapCtx.fillStyle = th.bldgSide;
+            mapCtx.fillRect(base.sx - bw * 0.5, top.sy, bw, bh);
+            mapCtx.fillStyle = th.bldgTop;
+            mapCtx.beginPath();
+            mapCtx.moveTo(base.sx - bw * 0.5, top.sy);
+            mapCtx.lineTo(base.sx, top.sy - 9);
+            mapCtx.lineTo(base.sx + bw * 0.5, top.sy);
+            mapCtx.lineTo(base.sx + bw * 0.5, top.sy + 6);
+            mapCtx.lineTo(base.sx - bw * 0.5, top.sy + 6);
+            mapCtx.closePath();
+            mapCtx.fill();
           }
         }
         mapCtx.restore();
       }
       mapCtx.restore();
 
-      // Puck on topmost unclipped layer
-      drawVehiclePuck(mapCtx, th, vx, vz, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+      const nextX = vx + Math.sin(heading) * 18;
+      const nextZ = vz - Math.cos(heading) * 18;
+      drawVehiclePuck(mapCtx, th, vx, vz, nextX, nextZ, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
       mapErrBanner.style.display = 'none';
     } catch (err) {
       mapErrBanner.style.display = 'block';
@@ -1174,7 +1217,7 @@
   function buildFallbackRoute3D(label) {
     const pts = [];
     for (let i = 0; i <= 16; i++) {
-      pts.push({ x: mapState.gpsX + Math.sin(i * 0.25) * 45, z: mapState.gpsZ - i * 32 });
+      pts.push(loopPoint(mapState.loopAnchorDist + i * 24));
     }
     mapState.routePoints3d = pts;
     activeRouteLabel = label;
@@ -1210,9 +1253,11 @@
       liveRouteCoords = (route.geometry?.coordinates || []).map(c => [c[1], c[0]]);
       const sampled = [];
       const stride = Math.max(1, Math.floor(liveRouteCoords.length / 26));
+      const startLoop = loopPoint(0);
       for (let i = 0; i < liveRouteCoords.length; i += stride) {
         const [lat, lon] = liveRouteCoords[i];
-        sampled.push(gpsToWorld(lat, lon));
+        const d = gpsToWorld(lat, lon);
+        sampled.push({ x: startLoop.x + d.x, z: startLoop.z + d.z });
       }
       if (sampled.length > 1) mapState.routePoints3d = sampled;
       document.getElementById('routeBannerText').textContent = `${q} · ${miles} mi · ${mins} min`;
@@ -1252,7 +1297,10 @@
   }
 
   function initMap() {
-    seedLandscapeProps();
+    const startLoop = loopPoint(0);
+    mapState.gpsX = startLoop.x;
+    mapState.gpsZ = startLoop.z;
+    seedCorridorProps();
     resizeMapCanvas();
     startPassiveGps();
     if (!mapState.animId) {
