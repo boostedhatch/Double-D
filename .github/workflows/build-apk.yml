@@ -42,6 +42,7 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
+
       - name: Enable immersive fullscreen mode
         run: |
           MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
@@ -84,6 +85,26 @@ jobs:
               }
           }
           EOF
+          fi
+
+      - name: Add microphone permissions to AndroidManifest.xml
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          txt = p.read_text(encoding="utf-8")
+          perms = [
+              '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+          ]
+          missing = [perm for perm in perms if perm not in txt]
+          if missing and "<application" in txt:
+              block = "\n    ".join(missing) + "\n    "
+              txt = txt.replace("<application", block + "<application", 1)
+              p.write_text(txt, encoding="utf-8")
+          PY
           fi
 
       - name: Build debug APK
