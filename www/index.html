@@ -59,6 +59,7 @@
       box-shadow: 0 0 12px rgba(139,92,246,0.45);
       display: inline-flex; align-items: center; justify-content: center;
       color: #fff; font-size: 16px; font-weight: 700; transition: transform 0.15s;
+      touch-action: none; user-select: none;
     }
     .atlas-orb.listening {
       animation: atlasPulse 1.1s infinite ease-in-out;
@@ -98,7 +99,11 @@
     #view-map.active { display: flex; }
     #map-container { flex: 1; min-height: 0; width: 100%; position: relative; background: #0b0f17; }
     #map { position: absolute; inset: 0; width: 100%; height: 100%; background: #0b0f17; z-index: 1; }
-    
+    /* Dark mode filter for free OpenStreetMap tiles */
+    .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(92%);
+    }
+
     .shift-hud {
       background: var(--panel); border-top: 1px solid var(--border);
       padding: 12px; display: flex; flex-direction: column; gap: 10px;
@@ -235,7 +240,7 @@
       <span id="shiftStatusPill" class="status-pill idle">Idle</span>
     </div>
     <div class="top-actions">
-      <button id="atlasOrbBtn" class="atlas-orb" title="Tap or Press-and-Hold for Atlas">A</button>
+      <button id="atlasOrbBtn" class="atlas-orb" title="Press and Hold for Atlas">A</button>
       <button id="billsDropdownBtn" class="icon-btn">Bills ▾</button>
       <button id="topSettingsBtn" class="icon-btn">⚙</button>
     </div>
@@ -550,7 +555,7 @@
     prompt('Copy this backup text and save it in Samsung Notes:', content);
   }
 
-  // ---------- Defensive Map & Shift Tracking ----------
+  // ---------- Map (Free OpenStreetMap + CSS Dark Filter) & Shift Tracking ----------
   let map = null;
   let activeLine = null;
   let activeShift = null;
@@ -561,14 +566,14 @@
     if (typeof L === 'undefined') {
       document.getElementById('map').innerHTML = `
         <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:20px;color:var(--muted);text-align:center;">
-          <p>Leaflet Map loading... Check connection or GPS.</p>
+          <p>Map loading... Check connection or GPS.</p>
         </div>`;
       return;
     }
     try {
       map = L.map('map', { zoomControl: false }).setView([33.0185, -80.1756], 12);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_5xzd_1_f381a1d7c34fa1f3ec2d6f53', {
-        attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors', maxZoom: 19
       }).addTo(map);
       activeLine = L.polyline([], { color: '#22c55e', weight: 4 }).addTo(map);
       setTimeout(() => { map.invalidateSize(); }, 300);
@@ -659,7 +664,6 @@
   function openEndOfShiftModal(sh) {
     pendingShift = sh;
     const fuelCost = (sh.miles / (settings.mpg || 30)) * (settings.fuelPrice || 3.15);
-    const irsDed = sh.miles * (settings.irsRate || 0.76);
     document.getElementById('eosStats').innerHTML = `
       <div class="summary-chip">Time<strong>${fmtDur(sh.durationSec)}</strong></div>
       <div class="summary-chip">Miles<strong>${sh.miles.toFixed(1)}</strong></div>
@@ -717,9 +721,7 @@
     updateHud();
   }
 
-  document.getElementById('eosDiscardBtn').onclick = () => {
-    resetShiftUI();
-  };
+  document.getElementById('eosDiscardBtn').onclick = () => resetShiftUI();
 
   document.getElementById('eosSaveBtn').onclick = () => {
     const gross = Number(document.getElementById('eosEarnings').value || 0);
@@ -1087,7 +1089,7 @@
   document.getElementById('topSettingsBtn').onclick = () => showView('settings');
   document.getElementById('openHistoryFromSettingsBtn').onclick = () => showView('history');
 
-  // ---------- Atlas Assistant ----------
+  // ---------- Atlas Assistant (Press-and-Hold Fixed) ----------
   const atlasBtn = document.getElementById('atlasOrbBtn');
   const atlasDrawer = document.getElementById('atlasDrawer');
   const atlasOut = document.getElementById('atlasTranscript');
@@ -1183,10 +1185,10 @@
   }
 
   atlasBtn.addEventListener('touchstart', (e) => { e.preventDefault(); startAtlasListen(); }, { passive: false });
-  atlasBtn.addEventListener('touchend', () => stopAtlasListen());
+  atlasBtn.addEventListener('touchend', (e) => { e.preventDefault(); stopAtlasListen(); });
+  atlasBtn.addEventListener('touchcancel', () => stopAtlasListen());
   atlasBtn.addEventListener('mousedown', () => startAtlasListen());
   atlasBtn.addEventListener('mouseup', () => stopAtlasListen());
-  atlasBtn.onclick = () => atlasDrawer.classList.toggle('open');
   document.getElementById('atlasCloseBtn').onclick = () => atlasDrawer.classList.remove('open');
   document.getElementById('atlasSendBtn').onclick = () => {
     const inp = document.getElementById('atlasTextInput');
