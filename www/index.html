@@ -2,1360 +2,1187 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>RouteLedger</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="./config.js"></script>
   <style>
     :root {
-      --bg: #0b0f14;
-      --panel: #131a24;
-      --panel-2: #1b2432;
-      --border: #263244;
-      --text: #eef3f9;
-      --muted: #8ea0b5;
-      --accent: #22c55e;
-      --warn: #f59e0b;
-      --danger: #ef4444;
-      --info: #38bdf8;
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #1a2333;
+      --border: #263248;
+      --text: #eef2f7;
+      --muted: #8fa0b8;
+      --green: #22c55e;
+      --green-dim: rgba(34, 197, 94, 0.16);
+      --red: #ef4444;
+      --red-dim: rgba(239, 68, 68, 0.16);
+      --orange: #f59e0b;
+      --orange-dim: rgba(245, 158, 11, 0.16);
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
     }
-
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      background: var(--bg);
-      color: var(--text);
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       overflow: hidden;
     }
+    .app { display: flex; flex-direction: column; height: 100dvh; }
 
-    .app {
-      display: flex;
-      flex-direction: column;
-      height: 100dvh;
-      width: 100%;
-    }
-
+    /* Header */
     .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: calc(10px + env(safe-area-inset-top)) 12px 10px 12px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-      z-index: 500;
-      gap: 6px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; background: var(--panel); border-bottom: 1px solid var(--border);
+      z-index: 1000; gap: 8px;
     }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      font-weight: 700;
-      font-size: 15px;
-      min-width: 0;
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
+    .status-pill {
+      font-size: 11px; padding: 2px 8px; border-radius: 999px;
+      background: var(--green-dim); color: var(--green); font-weight: 600;
     }
-
-    .badge {
-      font-size: 10px;
-      font-weight: 600;
-      padding: 3px 7px;
-      border-radius: 999px;
-      background: #1f2937;
-      color: var(--muted);
-      border: 1px solid var(--border);
-      white-space: nowrap;
-    }
-    .badge.active { background: rgba(34, 197, 94, 0.15); color: #4ade80; border-color: rgba(34, 197, 94, 0.4); }
-    .badge.paused { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); }
-
-    .topbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    .color-chip {
-      width: 26px;
-      height: 26px;
-      border-radius: 8px;
-      border: 2px solid rgba(255,255,255,0.28);
-      cursor: pointer;
-      padding: 0;
-    }
-
+    .status-pill.idle { background: rgba(143,160,184,0.15); color: var(--muted); }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
     .icon-btn {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 6px 9px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 10px; font-size: 13px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+    }
+    .icon-btn:active { transform: scale(0.97); }
+
+    /* Atlas Orb */
+    .atlas-orb {
+      width: 36px; height: 36px; border-radius: 50%; border: none; cursor: pointer;
+      background: radial-gradient(circle at 30% 30%, #a78bfa, #3b82f6 55%, #1e1b4b);
+      box-shadow: 0 0 12px rgba(139,92,246,0.45);
+      display: inline-flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 16px; font-weight: 700; transition: transform 0.15s;
+    }
+    .atlas-orb.listening {
+      animation: atlasPulse 1.1s infinite ease-in-out;
+      box-shadow: 0 0 0 6px rgba(139,92,246,0.28), 0 0 22px rgba(59,130,246,0.85);
+    }
+    @keyframes atlasPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.12); }
     }
 
+    /* Bills Quick Dropdown */
     .bills-dropdown {
-      display: none;
-      position: fixed;
-      top: calc(54px + env(safe-area-inset-top));
-      right: 12px;
-      width: min(340px, calc(100vw - 24px));
-      max-height: 62dvh;
-      overflow-y: auto;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      box-shadow: 0 14px 36px rgba(0,0,0,0.65);
-      z-index: 800;
-      padding: 12px;
+      position: fixed; top: 58px; right: 12px; width: min(360px, calc(100vw - 24px));
+      max-height: 62dvh; overflow-y: auto; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 14px; padding: 12px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.55); z-index: 1500; display: none;
     }
     .bills-dropdown.open { display: block; }
-    .dd-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      font-size: 13px;
-      font-weight: 700;
+    .bill-row {
+      padding: 10px; border-radius: 10px; background: var(--panel-2);
+      border: 1px solid var(--border); margin-bottom: 8px;
     }
-    .bill-dd-item {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      margin-bottom: 8px;
-      cursor: pointer;
+    .bill-row-top { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
+    .bill-row-sub { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .badge-red { color: var(--red); background: var(--red-dim); padding: 2px 7px; border-radius: 6px; font-weight: 700; }
+    .badge-orange { color: var(--orange); background: var(--orange-dim); padding: 2px 7px; border-radius: 6px; font-weight: 700; }
+    .badge-green { color: var(--green); background: var(--green-dim); padding: 2px 7px; border-radius: 6px; font-weight: 700; }
+
+    /* Views */
+    .content { flex: 1; position: relative; overflow: hidden; }
+    .view { position: absolute; inset: 0; display: none; flex-direction: column; overflow-y: auto; }
+    .view.active { display: flex; }
+
+    /* Map View */
+    #map { flex: 1; width: 100%; background: #0f1623; }
+    .shift-hud {
+      background: var(--panel); border-top: 1px solid var(--border);
+      padding: 12px; display: flex; flex-direction: column; gap: 10px;
     }
-    .bill-dd-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; }
-    .bill-dd-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
-    .bill-dd-today {
-      margin-top: 6px;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 5px 8px;
-      border-radius: 7px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat-box {
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 10px;
     }
-    .today-red { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
-    .today-orange { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
-    .today-green { background: rgba(34, 197, 94, 0.16); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); }
-    .today-queued { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
-
-    #map { flex: 1; width: 100%; background: #0d1117; z-index: 1; }
-
-    .replay-banner {
-      display: none;
-      position: fixed;
-      top: calc(58px + env(safe-area-inset-top));
-      left: 12px;
-      right: 12px;
-      z-index: 600;
-      background: rgba(19, 26, 36, 0.95);
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      border-radius: 12px;
-      padding: 9px 12px;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
-    }
-    .replay-banner.show { display: flex; }
-
-    .sheet {
-      background: var(--panel);
-      border-top: 1px solid var(--border);
-      padding: 12px 14px calc(16px + env(safe-area-inset-bottom)) 14px;
-      z-index: 500;
-    }
-
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 7px;
-      margin-bottom: 12px;
-    }
-
-    .stat { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 8px; }
-    .stat-label { font-size: 10px; color: var(--muted); margin-bottom: 3px; }
-    .stat-value { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .stat-value.warn { color: #fbbf24; }
-
-    .controls { display: flex; gap: 8px; }
-
+    .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .stat-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .btn-row { display: flex; gap: 8px; }
     .btn {
-      flex: 1;
-      border: none;
-      border-radius: 12px;
-      padding: 13px 12px;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      color: #fff;
+      flex: 1; border: none; border-radius: 10px; padding: 12px;
+      font-size: 14px; font-weight: 700; cursor: pointer; color: #fff;
+      background: var(--panel-2); border: 1px solid var(--border);
     }
-    .btn-start { background: var(--accent); color: #052e16; }
-    .btn-pause { background: var(--warn); color: #1c1917; }
-    .btn-stop  { background: var(--danger); }
-    .btn-sec   { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    .btn.primary { background: var(--green); color: #052e16; border-color: var(--green); }
+    .btn.danger { background: var(--red); border-color: var(--red); }
+    .btn.warn { background: var(--orange); color: #2b1800; border-color: var(--orange); }
+    .btn.blue { background: var(--blue); border-color: var(--blue); }
+    .btn.small { padding: 7px 10px; font-size: 12px; flex: none; }
 
+    /* Calendar View */
+    .pad { padding: 12px; }
+    .cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .cal-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr) 74px; gap: 4px; font-size: 11px;
+    }
+    .cal-dow { text-align: center; color: var(--muted); font-weight: 700; padding: 4px 0; }
+    .cal-cell {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+      min-height: 62px; padding: 5px; display: flex; flex-direction: column; gap: 3px; cursor: pointer;
+    }
+    .cal-cell.other { opacity: 0.35; }
+    .cal-cell.today { border-color: var(--blue); }
+    .cal-cell.selected { border-color: var(--green); background: var(--panel-2); }
+    .cal-day-num { font-weight: 700; font-size: 12px; }
+    .cal-dot-bill { font-size: 10px; color: var(--red); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cal-dot-note { font-size: 10px; color: var(--blue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cal-week-col {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 5px; display: flex; flex-direction: column; justify-content: center;
+      font-size: 10px; text-align: right; gap: 2px;
+    }
+
+    /* History & Settings */
+    .history-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px; background: var(--panel); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .balance-pill {
+      background: var(--green-dim); border: 1px solid var(--green); color: var(--green);
+      padding: 6px 12px; border-radius: 10px; font-weight: 800; font-size: 14px; text-align: right;
+    }
+    .balance-pill small { display: block; font-size: 10px; font-weight: 600; color: var(--muted); }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .summary-strip {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px;
+      font-size: 11px;
+    }
+    .summary-chip {
+      background: var(--panel-2); border-radius: 8px; padding: 6px; text-align: center;
+    }
+    .summary-chip strong { display: block; font-size: 13px; margin-top: 2px; }
+    .shift-item {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; margin-top: 8px; user-select: none;
+    }
+    .shift-item-top { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
+    .shift-item-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      background: var(--panel); border-top: 1px solid var(--border);
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted); padding: 10px 4px;
+      font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .nav-btn.active { color: var(--green); }
+
+    /* Modals */
     .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.72);
-      z-index: 1000;
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 2000;
     }
     .modal-backdrop.open { display: flex; }
-
     .modal {
-      width: 100%;
-      max-width: 680px;
-      height: 88dvh;
-      background: var(--panel);
-      border-top: 1px solid var(--border);
-      border-radius: 18px 18px 0 0;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
+      width: min(460px, 100%); max-height: 88dvh; overflow-y: auto;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px;
     }
-    .modal-sm { height: auto; max-height: 88dvh; }
-
-    .modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--border);
-      background: var(--panel-2);
+    .modal h3 { margin: 0 0 12px; font-size: 18px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; font-weight: 600; }
+    input, select, textarea {
+      width: 100%; background: var(--panel-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 14px;
     }
-    .modal-title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-    .modal-body { flex: 1; overflow-y: auto; padding: 14px 16px 32px; }
-
-    .field { margin-bottom: 12px; }
-    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
-    .field input {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      font-size: 14px;
-      font-family: inherit;
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chip {
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 999px; padding: 5px 10px; font-size: 12px; cursor: pointer;
     }
-
-    .nav-card {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      cursor: pointer;
+    .alloc-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; margin-bottom: 6px;
     }
-    .nav-card-title { font-size: 16px; font-weight: 700; }
-    .nav-card-sub { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
-    .nav-arrow { color: var(--muted); font-size: 18px; font-weight: 700; }
+    .alloc-row input { width: 105px; text-align: right; }
 
-    /* Accordion Tree */
-    .acc-block { background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
-    .acc-block.week { background: #141b25; border-color: #263244; border-radius: 12px; margin-bottom: 8px; }
-    .acc-block.day { background: var(--bg); border-color: #1f2a38; border-radius: 10px; margin-bottom: 6px; }
-
-    .acc-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 13px; cursor: pointer; user-select: none; }
-    .acc-head-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .acc-chevron { font-size: 14px; color: var(--info); width: 16px; text-align: center; flex-shrink: 0; }
-    .acc-title { font-size: 14px; font-weight: 700; }
-    .acc-sub { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
-
-    .acc-body { display: none; padding: 0 10px 10px 10px; border-top: 1px solid rgba(255,255,255,0.06); }
-    .acc-block.open > .acc-body { display: block; padding-top: 10px; }
-
-    .mini-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
-    .mini-pill { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-radius: 8px; padding: 6px 5px; text-align: center; }
-    .mini-pill span { display: block; font-size: 9px; color: var(--muted); margin-bottom: 2px; }
-    .mini-pill strong { font-size: 11px; font-variant-numeric: tabular-nums; }
-    .green-text { color: #4ade80; }
-    .warn-text { color: #fbbf24; }
-    .red-text { color: #f87171; }
-
-    .shift-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 9px 10px;
-      margin-top: 6px;
-      font-size: 12px;
-      cursor: pointer;
-      user-select: none;
-      -webkit-user-select: none;
+    /* Atlas Drawer */
+    .atlas-drawer {
+      position: fixed; left: 12px; right: 12px; bottom: 68px;
+      background: #101624; border: 1px solid var(--purple); border-radius: 14px;
+      padding: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.6); z-index: 1600; display: none;
     }
-    .shift-left { display: flex; align-items: center; gap: 8px; }
-    .route-dot { width: 11px; height: 11px; border-radius: 999px; flex-shrink: 0; }
-    .shift-row strong { font-size: 13px; }
-    .shift-meta { color: var(--muted); font-size: 11px; margin-top: 2px; line-height: 1.35; }
-
-    /* Calendar Grid + End-of-Week Summary Column */
-    .cal-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    .cal-table { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
-    .cal-row {
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr)) 68px;
-      gap: 4px;
-      align-items: stretch;
-    }
-    .cal-dow {
-      text-align: center;
-      font-size: 10px;
-      color: var(--muted);
-      font-weight: 700;
-      padding-bottom: 2px;
-    }
-    .cal-cell {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      min-height: 44px;
-      padding: 4px 2px;
-      text-align: center;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 3px;
-    }
-    .cal-cell.empty { background: transparent; border-color: transparent; cursor: default; }
-    .cal-cell.today { border-color: var(--info); }
-    .cal-cell.selected { background: #1e2d40; border-color: var(--accent); }
-    .cal-day-num { font-size: 11px; font-weight: 700; }
-    .cal-dots { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; }
-    .c-dot { width: 5px; height: 5px; border-radius: 999px; }
-
-    .cal-wk-sum {
-      background: #10161f;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 4px 4px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      font-size: 10px;
-      line-height: 1.25;
-      font-variant-numeric: tabular-nums;
-    }
-    .cal-wk-total { font-weight: 700; }
-    .cal-wk-rem { font-weight: 700; margin-top: 2px; }
-
-    /* Quick-Fill Bill Name Chips */
-    .chip-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 8px;
-    }
-    .name-chip {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--info);
-      border-radius: 999px;
-      padding: 5px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .name-chip:active { opacity: 0.8; }
-
-    .item-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; font-size: 13px; }
-    .item-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-
-    .alloc-list { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 12px; max-height: 220px; overflow-y: auto; }
-    .alloc-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
-    .alloc-row:last-child { border-bottom: none; }
-    .alloc-info { min-width: 0; flex: 1; }
-    .alloc-name { font-size: 13px; font-weight: 700; }
-    .alloc-sub { font-size: 11px; color: var(--muted); }
-    .alloc-input { width: 92px; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 13px; text-align: right; }
-    .alloc-summary { font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; margin-bottom: 12px; padding: 0 2px; }
-
-    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-    .summary-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
-    .summary-box span { display: block; font-size: 10px; color: var(--muted); }
-    .summary-box strong { font-size: 13px; }
-
-    .empty { text-align: center; color: var(--muted); padding: 28px 12px; font-size: 13px; }
-    .breadcrumb { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
-    .divider { height: 1px; background: var(--border); margin: 14px 0; }
-    .section-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+    .atlas-drawer.open { display: block; }
+    .atlas-transcript { font-size: 13px; color: var(--text); margin: 6px 0; min-height: 20px; }
   </style>
 </head>
 <body>
-  <div class="app">
-    <div class="topbar">
-      <div class="brand">
-        <span>RouteLedger</span>
-        <span id="gpsBadge" class="badge">Ready</span>
-      </div>
-      <div class="topbar-actions">
-        <button id="routeColorBtn" class="color-chip" title="Tap to change shift route color"></button>
-        <button id="billsDropdownBtn" class="icon-btn">Bills ▾</button>
-        <button id="openCalendarBtn" class="icon-btn">📅</button>
-        <button id="openSettingsBtn" class="icon-btn">⚙️</button>
-      </div>
+<div class="app">
+  <!-- Header -->
+  <header class="topbar">
+    <div class="brand">
+      <span>RouteLedger</span>
+      <span id="shiftStatusPill" class="status-pill idle">Idle</span>
     </div>
-
-    <div id="billsDropdown" class="bills-dropdown">
-      <div class="dd-header">
-        <span id="billsDdTitle">This Month's Bills</span>
-        <button id="ddAddBillBtn" class="icon-btn" style="padding:4px 8px; font-size:11px;">+ Calendar</button>
-      </div>
-      <div id="billsDdList"></div>
+    <div class="top-actions">
+      <button id="atlasOrbBtn" class="atlas-orb" title="Tap or Press-and-Hold for Atlas">A</button>
+      <button id="billsDropdownBtn" class="icon-btn">Bills ▾</button>
+      <button id="topSettingsBtn" class="icon-btn">⚙</button>
     </div>
+  </header>
 
-    <div id="replayBanner" class="replay-banner">
-      <span id="replayText">Viewing saved route</span>
-      <button id="exitReplayBtn" class="icon-btn" style="padding:4px 9px;">Clear</button>
-    </div>
+  <!-- Quick Bills Dropdown -->
+  <div id="billsDropdown" class="bills-dropdown"></div>
 
-    <div id="map"></div>
-
-    <div class="sheet">
-      <div class="stats-grid">
-        <div class="stat"><div class="stat-label">Miles</div><div id="liveMiles" class="stat-value">0.00</div></div>
-        <div class="stat"><div class="stat-label">Fuel Cost</div><div id="liveCost" class="stat-value">$0.00</div></div>
-        <div class="stat"><div class="stat-label">Active</div><div id="liveTime" class="stat-value">00:00</div></div>
-        <div class="stat"><div class="stat-label">Downtime</div><div id="liveDowntime" class="stat-value warn">00:00</div></div>
-      </div>
-      <div id="controls" class="controls">
-        <button id="startBtn" class="btn btn-start">Start Shift</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Settings, History & Calendar Modal -->
-  <div id="modalBackdrop" class="modal-backdrop">
-    <div class="modal">
-      <div class="modal-header">
-        <div class="modal-title">
-          <button id="backBtn" class="icon-btn" style="display:none; padding:4px 9px;">←</button>
-          <span id="modalTitle">Settings</span>
-        </div>
-        <button id="closeModalBtn" class="icon-btn">Close</button>
-      </div>
-      <div id="modalBody" class="modal-body"></div>
-    </div>
-  </div>
-
-  <!-- Stop-Shift Summary & Manual Bill Allocation Modal -->
-  <div id="finishBackdrop" class="modal-backdrop">
-    <div class="modal modal-sm">
-      <div class="modal-header">
-        <div class="modal-title">End of Shift Summary</div>
-        <button id="cancelFinishBtn" class="icon-btn">Resume</button>
-      </div>
-      <div class="modal-body">
-        <div class="summary-box">
-          <div><span>Miles</span><strong id="finMiles">0.00</strong></div>
-          <div><span>Fuel</span><strong id="finCost">$0.00</strong></div>
-          <div><span>Active</span><strong id="finTime">00:00</strong></div>
-          <div><span>Downtime</span><strong id="finDowntime" class="warn-text">00:00</strong></div>
-        </div>
-        <div class="field">
-          <label>Gross Earnings ($) — enter what you made this shift</label>
-          <input id="finEarnings" type="number" step="0.01" placeholder="e.g. 60.00" />
-        </div>
-        <div class="section-label">Where should this money go?</div>
-        <div id="finAllocList" class="alloc-list"></div>
-        <div class="alloc-summary">
-          <span>Assigned: <strong id="allocAssigned">$0.00</strong></span>
-          <span>Unassigned: <strong id="allocRemaining">$0.00</strong></span>
+  <!-- Views -->
+  <main class="content">
+    <!-- MAP / SHIFT VIEW -->
+    <section id="view-map" class="view active">
+      <div id="map"></div>
+      <div class="shift-hud">
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">Time</div>
+            <div id="hudTime" class="stat-val">00:00:00</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Distance</div>
+            <div id="hudMiles" class="stat-val">0.00 mi</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Waiting For</div>
+            <div id="hudWait" class="stat-val">00:00</div>
+          </div>
         </div>
         <div class="btn-row">
-          <button id="discardShiftBtn" class="btn btn-sec" style="color:#f87171; border-color:rgba(239,68,68,0.4);">Don't Save</button>
-          <button id="confirmSaveShiftBtn" class="btn btn-start">Save to History</button>
+          <button id="startStopBtn" class="btn primary">Start Shift</button>
+          <button id="waitToggleBtn" class="btn warn" disabled>Waiting for Order</button>
         </div>
       </div>
+    </section>
+
+    <!-- CALENDAR VIEW -->
+    <section id="view-calendar" class="view">
+      <div class="pad">
+        <div class="cal-header">
+          <button id="calPrevBtn" class="btn small">◀</button>
+          <h3 id="calMonthTitle" style="margin:0;"></h3>
+          <button id="calNextBtn" class="btn small">▶</button>
+        </div>
+        <div class="btn-row" style="margin-bottom:10px;">
+          <button id="saveCalBtn" class="btn small blue">Save Calendar</button>
+          <button id="uploadCalBtn" class="btn small">Upload Calendar</button>
+          <input id="uploadCalInput" type="file" accept=".json" style="display:none;" />
+        </div>
+        <div id="calGrid" class="cal-grid"></div>
+        <div id="calDayPanel" class="card" style="margin-top:12px;"></div>
+      </div>
+    </section>
+
+    <!-- HISTORY VIEW -->
+    <section id="view-history" class="view">
+      <div class="history-header">
+        <div>
+          <div style="font-size:18px;font-weight:800;">History</div>
+          <div style="font-size:11px;color:var(--muted);">Long-press any shift to delete</div>
+        </div>
+        <div class="balance-pill">
+          <small>Current Balance</small>
+          <span id="historyBalance">$0.00</span>
+        </div>
+      </div>
+      <div class="pad">
+        <div class="btn-row" style="margin-bottom:10px;">
+          <button class="btn small primary" data-hfilter="day">Day</button>
+          <button class="btn small" data-hfilter="week">Week</button>
+          <button class="btn small" data-hfilter="month">Month</button>
+        </div>
+        <div id="historyList"></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS VIEW -->
+    <section id="view-settings" class="view">
+      <div class="pad">
+        <div class="card">
+          <h3 style="margin:0 0 6px;">Vehicle & Tax Rates</h3>
+          <label>Fuel Price ($ / gallon)</label>
+          <input id="setFuelPrice" type="number" step="0.01" />
+          <label>Vehicle MPG</label>
+          <input id="setMpg" type="number" step="0.1" />
+          <label>IRS Mileage Rate ($ / mile)</label>
+          <input id="setIrsRate" type="number" step="0.01" />
+          <div class="btn-row" style="margin-top:12px;">
+            <button id="saveSettingsBtn" class="btn primary">Save Settings</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 6px;">Atlas Native App Link</h3>
+          <label>Atlas Web App URL (for switching tabs)</label>
+          <input id="setAtlasUrl" type="text" placeholder="https://boostedhatch.github.io/Atlas/" />
+          <div class="btn-row" style="margin-top:8px;">
+            <button id="openAtlasWarRoomBtn" class="btn small blue">Open War Room</button>
+            <button id="openAtlasIntelBtn" class="btn small">Open Intel</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 6px;">Backup & Restore</h3>
+          <div class="btn-row" style="margin-top:8px;">
+            <button id="backupJsonBtn" class="btn blue">Backup JSON</button>
+            <button id="restoreJsonBtn" class="btn">Restore JSON</button>
+          </div>
+          <div class="btn-row" style="margin-top:8px;">
+            <button id="exportCsvBtn" class="btn">Export CSV</button>
+            <button id="openHistoryFromSettingsBtn" class="btn primary">View History</button>
+          </div>
+          <input id="restoreJsonInput" type="file" accept=".json" style="display:none;" />
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Atlas Voice Drawer -->
+  <div id="atlasDrawer" class="atlas-drawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="color:#c4b5fd;">Atlas Assistant</strong>
+      <button id="atlasCloseBtn" class="btn small">✕</button>
+    </div>
+    <div id="atlasTranscript" class="atlas-transcript">Hold the Atlas orb to talk, or type a command below.</div>
+    <div style="display:flex;gap:6px;margin-top:6px;">
+      <input id="atlasTextInput" type="text" placeholder="e.g. How much have I made this week?" />
+      <button id="atlasSendBtn" class="btn small blue">Ask</button>
     </div>
   </div>
 
-  <input id="restoreFileInput" type="file" accept=".json,application/json" style="display:none;" />
+  <!-- Bottom Nav -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-view="map">Map & Shift</button>
+    <button class="nav-btn" data-view="calendar">Calendar</button>
+    <button class="nav-btn" data-view="history">History</button>
+    <button class="nav-btn" data-view="settings">Settings</button>
+  </nav>
+</div>
 
-  <script>
-    const SETTINGS_KEY   = 'routeledger_settings_v1';
-    const SHIFTS_KEY     = 'routeledger_shifts_v1';
-    const ACTIVE_KEY     = 'routeledger_active_shift_v1';
-    const BILLS_KEY      = 'routeledger_bills_v1';
-    const BILL_NAMES_KEY = 'routeledger_bill_names_v1';
-    const NOTES_KEY      = 'routeledger_notes_v1';
+<!-- End-of-Shift Modal -->
+<div id="eosModal" class="modal-backdrop">
+  <div class="modal">
+    <h3>End of Shift Summary</h3>
+    <div id="eosStats" class="summary-strip"></div>
+    <label>Gross Earnings ($)</label>
+    <input id="eosEarnings" type="number" step="0.01" placeholder="0.00" />
+    <label>Platform / App</label>
+    <select id="eosApp">
+      <option value="DoorDash">DoorDash</option>
+      <option value="Uber">Uber</option>
+      <option value="Spark">Walmart Spark</option>
+      <option value="Amazon Flex">Amazon Flex</option>
+      <option value="Other">Other</option>
+    </select>
+    <label>Allocate Earnings (Current & Next Month Bills + Personal)</label>
+    <div id="eosAllocList"></div>
+    <div id="eosRemainingLine" style="font-size:13px;font-weight:700;margin:8px 0;"></div>
+    <div class="btn-row">
+      <button id="eosDiscardBtn" class="btn danger">Don't Save</button>
+      <button id="eosSaveBtn" class="btn primary">Save to History</button>
+    </div>
+  </div>
+</div>
 
-    const DEFAULT_SETTINGS = { gasPrice: 3.15, mpg: 30, irsRate: 0.76 };
-    const ROUTE_COLORS = ['#22c55e','#38bdf8','#f59e0b','#e879f9','#2dd4bf','#fb7185','#a78bfa','#a3e635'];
-    const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+<!-- Add Bill / Note Modal -->
+<div id="dayModal" class="modal-backdrop">
+  <div class="modal">
+    <h3 id="dayModalTitle">Add Entry</h3>
+    <label>Entry Type</label>
+    <select id="dmType">
+      <option value="bill">Bill</option>
+      <option value="note">Note / Event</option>
+    </select>
+    <div id="dmBillFields">
+      <label>Bill Name</label>
+      <input id="dmBillName" type="text" placeholder="Car Note" />
+      <div id="dmNameChips" class="chips"></div>
+      <label>Amount ($)</label>
+      <input id="dmBillAmount" type="number" step="0.01" placeholder="320.00" />
+    </div>
+    <div id="dmNoteFields" style="display:none;">
+      <label>Note / Event Text</label>
+      <textarea id="dmNoteText" rows="3" placeholder="Oil change at 2pm..."></textarea>
+    </div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button id="dmCancelBtn" class="btn">Cancel</button>
+      <button id="dmSaveBtn" class="btn primary">Save</button>
+    </div>
+  </div>
+</div>
 
-    function loadJSON(key, fallback) {
-      try { const v = JSON.parse(localStorage.getItem(key)); return v !== null && v !== undefined ? v : fallback; }
-      catch { return fallback; }
-    }
-    function loadSettings() { return { ...DEFAULT_SETTINGS, ...(loadJSON(SETTINGS_KEY, {})) }; }
-    function saveSettings(s) { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); }
-    function loadShifts() { const v = loadJSON(SHIFTS_KEY, []); return Array.isArray(v) ? v : []; }
-    function saveShifts(list) { localStorage.setItem(SHIFTS_KEY, JSON.stringify(list)); }
-    function loadBills() { const v = loadJSON(BILLS_KEY, []); return Array.isArray(v) ? v : []; }
-    function saveBills(list) { localStorage.setItem(BILLS_KEY, JSON.stringify(list)); }
-    function loadBillNames() { const v = loadJSON(BILL_NAMES_KEY, []); return Array.isArray(v) ? v : []; }
-    function saveBillName(name) {
-      const clean = name.trim();
-      if (!clean) return;
-      const existing = loadBillNames();
-      const filtered = existing.filter(n => n.toLowerCase() !== clean.toLowerCase());
-      filtered.unshift(clean);
-      localStorage.setItem(BILL_NAMES_KEY, JSON.stringify(filtered.slice(0, 20)));
-    }
-    function loadNotes() { const v = loadJSON(NOTES_KEY, []); return Array.isArray(v) ? v : []; }
-    function saveNotes(list) { localStorage.setItem(NOTES_KEY, JSON.stringify(list)); }
+<script>
+(() => {
+  // ---------- Storage Keys ----------
+  const K_SHIFTS = 'routeledger_shifts_v1';
+  const K_BILLS = 'routeledger_bills_v1';
+  const K_NOTES = 'routeledger_notes_v1';
+  const K_NAMES = 'routeledger_bill_names_v1';
+  const K_SETTINGS = 'routeledger_settings_v1';
 
-    function getLocalDateKey(d) {
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    }
+  const loadJSON = (k, fb) => {
+    try { return JSON.parse(localStorage.getItem(k)) ?? fb; } catch { return fb; }
+  };
+  const saveJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
-    // ---------- Bill Queuing & Rollover Math ----------
-    function computeBillStatuses(allBills, todayKey = getLocalDateKey(new Date())) {
-      const sorted = allBills.slice().sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
-      const activeByName = new Map();
-      const map = new Map();
+  let shifts = loadJSON(K_SHIFTS, []);
+  let bills = loadJSON(K_BILLS, []);
+  let notes = loadJSON(K_NOTES, []);
+  let savedBillNames = loadJSON(K_NAMES, []);
+  let settings = loadJSON(K_SETTINGS, {
+    fuelPrice: 3.15, mpg: 30, irsRate: 0.76,
+    atlasUrl: 'https://boostedhatch.github.io/Atlas/'
+  });
 
-      for (const bill of sorted) {
-        const keyName = (bill.name || '').trim().toLowerCase();
-        const total = Number(bill.amount) || 0;
-        const payments = Array.isArray(bill.payments) ? bill.payments : [];
-        const paidTotal = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-        const paidToday = payments.filter(p => p.date === todayKey).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-        const paidBeforeToday = Math.max(0, paidTotal - paidToday);
-        const remainingTotal = Math.max(0, total - paidTotal);
+  // ---------- Date Helpers ----------
+  const todayISO = () => new Date().toISOString().slice(0, 10);
+  const parseISO = (s) => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const daysBetween = (aISO, bISO) => Math.round((parseISO(bISO) - parseISO(aISO)) / 86400000);
+  const fmtMoney = (n) => '$' + Number(n || 0).toFixed(2);
+  const fmtDur = (sec) => {
+    sec = Math.max(0, Math.floor(sec));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
+  };
+  const fmtMMSS = (sec) => {
+    sec = Math.max(0, Math.floor(sec));
+    return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  };
+  const monthKey = (iso) => iso.slice(0, 7);
+  const nextMonthKey = (mk) => {
+    const [y, m] = mk.split('-').map(Number);
+    const d = new Date(y, m, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  };
+  const weekStartISO = (iso) => {
+    const d = parseISO(iso);
+    d.setDate(d.getDate() - d.getDay());
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  };
 
-        const prevActive = activeByName.get(keyName);
-        let queuedBehind = null;
-        if (prevActive) {
-          const prevDuePassed = prevActive.dueDate < todayKey;
-          const prevPaidOff = prevActive.remainingTotal <= 0.009;
-          if (!prevDuePassed && !prevPaidOff) {
-            queuedBehind = prevActive.dueDate;
-          }
-        }
+  // ---------- Bill Math & Queuing ----------
+  const billPaidTotal = (b) => (b.payments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
+  const billPaidToday = (b) => {
+    const t = todayISO();
+    return (b.payments || []).filter(p => p.date === t).reduce((s, p) => s + Number(p.amount || 0), 0);
+  };
+  const billRemaining = (b) => Math.max(0, Number(b.amount) - billPaidTotal(b));
 
-        const dueDate = new Date(bill.dueDate + 'T00:00:00');
-        const todayDate = new Date(todayKey + 'T00:00:00');
-        const rawDaysLeft = Math.round((dueDate - todayDate) / 86400000) + 1;
-        const daysLeftInclusive = Math.max(1, rawDaysLeft);
+  function isQueuedLaterSameName(bill) {
+    const nameKey = bill.name.trim().toLowerCase();
+    const t = todayISO();
+    return bills.some(other =>
+      other.id !== bill.id &&
+      other.name.trim().toLowerCase() === nameKey &&
+      other.dueDate < bill.dueDate &&
+      other.dueDate >= t &&
+      billRemaining(other) > 0.009
+    );
+  }
 
-        const remainingAtStartOfToday = Math.max(0, total - paidBeforeToday);
-        const dailyRequiredToday = (queuedBehind || remainingTotal <= 0) ? 0 : (remainingAtStartOfToday / daysLeftInclusive);
-        const remainingToday = queuedBehind ? 0 : Math.max(0, Math.min(remainingTotal, dailyRequiredToday - paidToday));
+  function billDailyTarget(bill) {
+    if (isQueuedLaterSameName(bill)) return 0;
+    const rem = billRemaining(bill);
+    if (rem <= 0.009) return 0;
+    const t = todayISO();
+    const daysLeft = Math.max(1, daysBetween(t, bill.dueDate) + 1);
+    const paidToday = billPaidToday(bill);
+    // Remaining needed today rolls any prior shortfall into remaining days
+    const targetBeforeToday = (rem + paidToday) / daysLeft;
+    return Math.max(0, targetBeforeToday - paidToday);
+  }
 
-        let statusClass = 'today-red';
-        if (queuedBehind) statusClass = 'today-queued';
-        else if (remainingTotal <= 0.009 || remainingToday <= 0.009) statusClass = 'today-green';
-        else if (paidToday > 0) statusClass = 'today-orange';
+  function billStatusColor(bill) {
+    const rem = billRemaining(bill);
+    const paidToday = billPaidToday(bill);
+    const needToday = billDailyTarget(bill);
+    if (rem <= 0.009 || needToday <= 0.009) return 'green';
+    if (paidToday > 0) return 'orange';
+    return 'red';
+  }
 
-        const info = {
-          total, paidTotal, paidToday, remainingTotal,
-          daysLeftInclusive, queuedBehind,
-          dailyRequiredToday, remainingToday, statusClass
-        };
-        map.set(bill.id, info);
+  function computeCurrentBalance() {
+    const t = todayISO();
+    const totalEarned = shifts.reduce((s, sh) => s + Number(sh.earnings || 0), 0);
+    const billsDue = bills
+      .filter(b => b.dueDate <= t)
+      .reduce((s, b) => s + Number(b.amount || 0), 0);
+    return totalEarned - billsDue;
+  }
 
-        if (!queuedBehind) {
-          activeByName.set(keyName, { dueDate: bill.dueDate, remainingTotal });
-        }
-      }
-      return map;
-    }
-
-    function getCurrentMonthBills() {
-      const now = new Date();
-      const prefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      return loadBills()
-        .filter(b => b.dueDate && b.dueDate.startsWith(prefix))
-        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-    }
-
-    // ---------- Quick-Access Bills Dropdown ----------
-    const billsDropdown = document.getElementById('billsDropdown');
-    const billsDropdownBtn = document.getElementById('billsDropdownBtn');
-    const billsDdList = document.getElementById('billsDdList');
-
-    function renderBillsDropdown() {
-      const now = new Date();
-      document.getElementById('billsDdTitle').textContent = `${MONTH_NAMES[now.getMonth()]} Bills`;
-      const allBills = loadBills();
-      const statusMap = computeBillStatuses(allBills);
-      const bills = getCurrentMonthBills();
-
-      if (bills.length === 0) {
-        billsDdList.innerHTML = `<div class="empty" style="padding:18px 6px;">No bills added for ${MONTH_NAMES[now.getMonth()]}.<br/>Tap <strong>📅</strong> to add one.</div>`;
+  // ---------- Android WebView Safe Share/Clipboard Export ----------
+  async function downloadFile(filename, content, mime) {
+    try {
+      const file = new File([content], filename, { type: mime });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: filename });
         return;
       }
-
-      billsDdList.innerHTML = bills.map(b => {
-        const st = statusMap.get(b.id);
-        const todayLabel = st.queuedBehind
-          ? `Queued until ${st.queuedBehind} passes`
-          : st.remainingTotal <= 0.009
-            ? 'Paid off ✓'
-            : st.remainingToday <= 0.009
-              ? 'Today: $0.00 left ✓'
-              : `Need today: $${st.remainingToday.toFixed(2)}`;
-        const rightTxt = st.queuedBehind ? 'Queued' : (st.paidToday > 0 ? `$${st.paidToday.toFixed(2)} today` : 'Untouched today');
-        return `
-          <div class="bill-dd-item" data-jump-date="${b.dueDate}">
-            <div class="bill-dd-top"><span>${b.name}</span><span>$${st.total.toFixed(2)}</span></div>
-            <div class="bill-dd-sub">Due ${b.dueDate} · Paid: <strong>$${st.paidTotal.toFixed(2)}</strong> · Left: $${st.remainingTotal.toFixed(2)}</div>
-            <div class="bill-dd-today ${st.statusClass}"><span>${todayLabel}</span><span>${rightTxt}</span></div>
-          </div>
-        `;
-      }).join('');
-
-      billsDdList.querySelectorAll('[data-jump-date]').forEach(el => {
-        el.onclick = () => {
-          billsDropdown.classList.remove('open');
-          const dk = el.dataset.jumpDate;
-          const d = new Date(dk + 'T12:00:00');
-          calYear = d.getFullYear(); calMonth = d.getMonth(); calSelectedDate = dk;
-          viewStack = [{ view: 'calendar' }];
-          renderView();
-          modalBackdrop.classList.add('open');
-        };
-      });
-    }
-
-    billsDropdownBtn.onclick = (e) => { e.stopPropagation(); renderBillsDropdown(); billsDropdown.classList.toggle('open'); };
-    document.getElementById('ddAddBillBtn').onclick = () => { billsDropdown.classList.remove('open'); openCalendarModal(); };
-    document.addEventListener('click', (e) => {
-      if (!billsDropdown.contains(e.target) && e.target !== billsDropdownBtn) billsDropdown.classList.remove('open');
-    });
-
-    // ---------- Map Setup ----------
-    const map = L.map('map', { zoomControl: false }).setView([33.0185, -80.1756], 13);
-    const CARTO_KEY = (window.ROUTELEDGER_CONFIG && window.ROUTELEDGER_CONFIG.cartoKey) || '';
-    L.tileLayer(`https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`, {
-      maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO'
-    }).addTo(map);
-
-    function pickNextRouteColor() {
-      const shifts = loadShifts();
-      const today = getLocalDateKey(new Date());
-      const used = new Set(shifts.filter(s => s.date === today).map(s => s.color).filter(Boolean));
-      for (const c of ROUTE_COLORS) if (!used.has(c)) return c;
-      return ROUTE_COLORS[shifts.length % ROUTE_COLORS.length];
-    }
-
-    let currentRouteColor = pickNextRouteColor();
-    let routeLine = L.polyline([], { color: currentRouteColor, weight: 4 }).addTo(map);
-    let replayLine = L.polyline([], { color: '#38bdf8', weight: 4 }).addTo(map);
-    let currentMarker = null;
-
-    const routeColorBtn = document.getElementById('routeColorBtn');
-    function applyRouteColor(color) {
-      currentRouteColor = color;
-      routeColorBtn.style.background = color;
-      routeLine.setStyle({ color });
-      if (currentMarker) currentMarker.setStyle({ fillColor: color });
-    }
-    applyRouteColor(currentRouteColor);
-    routeColorBtn.onclick = () => {
-      applyRouteColor(ROUTE_COLORS[(ROUTE_COLORS.indexOf(currentRouteColor) + 1) % ROUTE_COLORS.length]);
-      saveActiveShiftState();
-    };
-
-    // ---------- Shift State ----------
-    let state = 'idle', points = [], totalMiles = 0;
-    let startTimeMs = null, elapsedBeforePauseMs = 0, pauseStartMs = null, downtimeMs = 0;
-    let timerInterval = null, bgWatcherId = null, geoWatchId = null;
-    let settings = loadSettings(), pendingDurationMs = 0, pendingDowntimeMs = 0;
-
-    function saveActiveShiftState() {
-      if (state === 'idle') { localStorage.removeItem(ACTIVE_KEY); return; }
-      localStorage.setItem(ACTIVE_KEY, JSON.stringify({
-        state, points, totalMiles, startTimeMs, elapsedBeforePauseMs, pauseStartMs, downtimeMs, routeColor: currentRouteColor
-      }));
-    }
-    function clearActiveShiftState() { localStorage.removeItem(ACTIVE_KEY); }
-
-    const gpsBadge = document.getElementById('gpsBadge');
-    const liveMilesEl = document.getElementById('liveMiles');
-    const liveCostEl = document.getElementById('liveCost');
-    const liveTimeEl = document.getElementById('liveTime');
-    const liveDowntimeEl = document.getElementById('liveDowntime');
-    const controlsEl = document.getElementById('controls');
-    const replayBanner = document.getElementById('replayBanner');
-    const replayText = document.getElementById('replayText');
-
-    function haversineMiles(lat1, lon1, lat2, lon2) {
-      const R = 3958.7613, toRad = d => d * Math.PI / 180;
-      const a = Math.sin(toRad(lat2 - lat1) / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(toRad(lon2 - lon1) / 2) ** 2;
-      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-    function fuelCostForMiles(miles) {
-      const mpg = Number(settings.mpg) > 0 ? Number(settings.mpg) : 30;
-      return (miles / mpg) * (Number(settings.gasPrice) >= 0 ? Number(settings.gasPrice) : 0);
-    }
-    function formatDuration(ms) {
-      const sec = Math.floor(Math.max(0, ms) / 1000);
-      const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-      const p = n => String(n).padStart(2, '0');
-      return h > 0 ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
-    }
-    function getCurrentActiveMs() { return state === 'active' && startTimeMs ? elapsedBeforePauseMs + (Date.now() - startTimeMs) : elapsedBeforePauseMs; }
-    function getCurrentDowntimeMs() { return state === 'paused' && pauseStartMs ? downtimeMs + (Date.now() - pauseStartMs) : downtimeMs; }
-    function updateLiveUI() {
-      liveMilesEl.textContent = totalMiles.toFixed(2);
-      liveCostEl.textContent = `$${fuelCostForMiles(totalMiles).toFixed(2)}`;
-      liveTimeEl.textContent = formatDuration(getCurrentActiveMs());
-      liveDowntimeEl.textContent = formatDuration(getCurrentDowntimeMs());
-    }
-    function renderControls() {
-      if (state === 'idle') {
-        controlsEl.innerHTML = `<button id="startBtn" class="btn btn-start">Start Shift</button>`;
-        document.getElementById('startBtn').onclick = startShift;
-      } else if (state === 'active') {
-        controlsEl.innerHTML = `<button id="pauseBtn" class="btn btn-pause">Pause (Downtime)</button><button id="stopBtn" class="btn btn-stop">Stop Shift</button>`;
-        document.getElementById('pauseBtn').onclick = pauseShift;
-        document.getElementById('stopBtn').onclick = openFinishPrompt;
-      } else {
-        controlsEl.innerHTML = `<button id="resumeBtn" class="btn btn-start">Resume</button><button id="stopBtn" class="btn btn-stop">Stop Shift</button>`;
-        document.getElementById('resumeBtn').onclick = resumeShift;
-        document.getElementById('stopBtn').onclick = openFinishPrompt;
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: filename, text: content });
+        return;
       }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    try {
+      await navigator.clipboard.writeText(content);
+      alert('Backup copied to clipboard! Paste it into Samsung Notes to save.');
+      return;
+    } catch {}
+    prompt('Copy this backup text and save it in Samsung Notes:', content);
+  }
+
+  // ---------- Map & Shift Tracking ----------
+  const map = L.map('map', { zoomControl: false }).setView([33.0185, -80.1756], 12);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 19
+  }).addTo(map);
+  let activeLine = L.polyline([], { color: '#22c55e', weight: 4 }).addTo(map);
+
+  let activeShift = null;
+  let shiftTimer = null;
+  let geoWatchId = null;
+
+  function haversineMiles(p1, p2) {
+    const R = 3958.8;
+    const dLat = (p2[0] - p1[0]) * Math.PI / 180;
+    const dLon = (p2[1] - p1[1]) * Math.PI / 180;
+    const a = Math.sin(dLat/2)**2 + Math.cos(p1[0]*Math.PI/180)*Math.cos(p2[0]*Math.PI/180)*Math.sin(dLon/2)**2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+
+  function updateHud() {
+    if (!activeShift) {
+      document.getElementById('hudTime').textContent = '00:00:00';
+      document.getElementById('hudMiles').textContent = '0.00 mi';
+      document.getElementById('hudWait').textContent = '00:00';
+      return;
     }
+    const elapsed = (Date.now() - activeShift.startMs) / 1000;
+    const waitLive = activeShift.waitSec + (activeShift.waiting ? (Date.now() - activeShift.waitStartMs) / 1000 : 0);
+    document.getElementById('hudTime').textContent = fmtDur(elapsed);
+    document.getElementById('hudMiles').textContent = activeShift.miles.toFixed(2) + ' mi';
+    document.getElementById('hudWait').textContent = fmtMMSS(waitLive);
+  }
 
-    function clearReplay() { replayLine.setLatLngs([]); replayBanner.classList.remove('show'); }
-    document.getElementById('exitReplayBtn').onclick = clearReplay;
-
-    function onNewPosition(lat, lng) {
-      if (state !== 'active') return;
-      if (points.length > 0) {
-        const last = points[points.length - 1];
-        const dist = haversineMiles(last[0], last[1], lat, lng);
-        if (dist > 0.002 && dist < 5) totalMiles += dist;
-        else if (dist <= 0.002) return;
-      }
-      points.push([Number(lat.toFixed(6)), Number(lng.toFixed(6))]);
-      routeLine.setLatLngs(points);
-      if (!currentMarker) currentMarker = L.circleMarker([lat, lng], { radius: 7, color: '#fff', weight: 2, fillColor: currentRouteColor, fillOpacity: 1 }).addTo(map);
-      else currentMarker.setLatLng([lat, lng]);
-      map.panTo([lat, lng]);
-      saveActiveShiftState();
-      updateLiveUI();
-    }
-
-    async function startLocationTracking() {
-      const cap = window.Capacitor;
-      const bgPlugin = cap && cap.Plugins && (cap.Plugins.BackgroundGeolocation || cap.Plugins.CapgoBackgroundGeolocation);
-      if (bgPlugin && typeof bgPlugin.addWatcher === 'function') {
-        try {
-          gpsBadge.textContent = 'Background GPS'; gpsBadge.className = 'badge active';
-          bgWatcherId = await bgPlugin.addWatcher(
-            { backgroundMessage: 'RouteLedger is tracking your driving shift.', backgroundTitle: 'RouteLedger Active', requestPermissions: true, stale: false, distanceFilter: 5 },
-            (loc, err) => { if (!err && loc) onNewPosition(loc.latitude, loc.longitude); }
-          );
-          return;
-        } catch {}
-      }
+  document.getElementById('startStopBtn').onclick = () => {
+    if (!activeShift) {
+      activeShift = {
+        id: 'sh_' + Date.now(), date: todayISO(),
+        startMs: Date.now(), miles: 0, coords: [],
+        waiting: false, waitStartMs: 0, waitSec: 0
+      };
+      activeLine.setLatLngs([]);
+      document.getElementById('startStopBtn').textContent = 'End Shift';
+      document.getElementById('startStopBtn').className = 'btn danger';
+      document.getElementById('waitToggleBtn').disabled = false;
+      const pill = document.getElementById('shiftStatusPill');
+      pill.textContent = 'Active'; pill.className = 'status-pill';
+      shiftTimer = setInterval(updateHud, 1000);
       if (navigator.geolocation) {
-        gpsBadge.textContent = 'Browser GPS'; gpsBadge.className = 'badge active';
-        geoWatchId = navigator.geolocation.watchPosition(
-          pos => onNewPosition(pos.coords.latitude, pos.coords.longitude),
-          () => {}, { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
-        );
-      } else { gpsBadge.textContent = 'No GPS'; gpsBadge.className = 'badge'; }
-    }
-
-    async function stopLocationTracking() {
-      const cap = window.Capacitor;
-      const bgPlugin = cap && cap.Plugins && (cap.Plugins.BackgroundGeolocation || cap.Plugins.CapgoBackgroundGeolocation);
-      if (bgWatcherId && bgPlugin && typeof bgPlugin.removeWatcher === 'function') {
-        try { await bgPlugin.removeWatcher({ id: bgWatcherId }); } catch {}
-        bgWatcherId = null;
+        geoWatchId = navigator.geolocation.watchPosition(pos => {
+          const pt = [pos.coords.latitude, pos.coords.longitude];
+          const prev = activeShift.coords[activeShift.coords.length - 1];
+          if (prev) {
+            const d = haversineMiles(prev, pt);
+            if (d >= 0.01 && d < 2) activeShift.miles += d;
+          }
+          activeShift.coords.push(pt);
+          activeLine.addLatLng(pt);
+          map.setView(pt, Math.max(map.getZoom(), 14));
+        }, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
       }
-      if (geoWatchId !== null && navigator.geolocation) { navigator.geolocation.clearWatch(geoWatchId); geoWatchId = null; }
+    } else {
+      clearInterval(shiftTimer);
+      if (geoWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(geoWatchId);
+      if (activeShift.waiting) {
+        activeShift.waitSec += (Date.now() - activeShift.waitStartMs) / 1000;
+        activeShift.waiting = false;
+      }
+      activeShift.durationSec = Math.floor((Date.now() - activeShift.startMs) / 1000);
+      openEndOfShiftModal(activeShift);
     }
+  };
 
-    async function startShift() {
-      clearReplay(); applyRouteColor(pickNextRouteColor());
-      state = 'active'; points = []; totalMiles = 0; elapsedBeforePauseMs = 0; downtimeMs = 0; pauseStartMs = null; startTimeMs = Date.now();
-      routeLine.setLatLngs([]); saveActiveShiftState(); renderControls(); updateLiveUI();
-      timerInterval = setInterval(() => { updateLiveUI(); saveActiveShiftState(); }, 1000);
-      await startLocationTracking();
+  document.getElementById('waitToggleBtn').onclick = () => {
+    if (!activeShift) return;
+    const btn = document.getElementById('waitToggleBtn');
+    if (!activeShift.waiting) {
+      activeShift.waiting = true;
+      activeShift.waitStartMs = Date.now();
+      btn.textContent = 'Resume Driving';
+      btn.className = 'btn primary';
+    } else {
+      activeShift.waitSec += (Date.now() - activeShift.waitStartMs) / 1000;
+      activeShift.waiting = false;
+      btn.textContent = 'Waiting for Order';
+      btn.className = 'btn warn';
     }
-    function pauseShift() {
-      if (state !== 'active') return;
-      state = 'paused'; elapsedBeforePauseMs += Date.now() - startTimeMs; startTimeMs = null; pauseStartMs = Date.now();
-      gpsBadge.textContent = 'Downtime'; gpsBadge.className = 'badge paused';
-      saveActiveShiftState(); renderControls(); updateLiveUI();
+  };
+
+  // ---------- End-of-Shift Allocation (Current & Next Month Only) ----------
+  let pendingShift = null;
+  function openEndOfShiftModal(sh) {
+    pendingShift = sh;
+    const fuelCost = (sh.miles / (settings.mpg || 30)) * (settings.fuelPrice || 3.15);
+    const irsDed = sh.miles * (settings.irsRate || 0.76);
+    document.getElementById('eosStats').innerHTML = `
+      <div class="summary-chip">Time<strong>${fmtDur(sh.durationSec)}</strong></div>
+      <div class="summary-chip">Miles<strong>${sh.miles.toFixed(1)}</strong></div>
+      <div class="summary-chip">Wait<strong>${fmtMMSS(sh.waitSec)}</strong></div>
+      <div class="summary-chip">Fuel<strong>${fmtMoney(fuelCost)}</strong></div>
+    `;
+    document.getElementById('eosEarnings').value = '';
+    const mk = monthKey(todayISO());
+    const nmk = nextMonthKey(mk);
+    const eligibleBills = bills
+      .filter(b => monthKey(b.dueDate) === mk || monthKey(b.dueDate) === nmk)
+      .sort((a,b) => a.dueDate.localeCompare(b.dueDate));
+
+    const list = document.getElementById('eosAllocList');
+    list.innerHTML = eligibleBills.map(b => `
+      <div class="alloc-row">
+        <div>
+          <div style="font-weight:700;font-size:13px;">${b.name} <span style="color:var(--muted);font-weight:400;">(${b.dueDate})</span></div>
+          <div style="font-size:11px;color:var(--muted);">Rem: ${fmtMoney(billRemaining(b))} • Today target: ${fmtMoney(billDailyTarget(b))}</div>
+        </div>
+        <input type="number" step="0.01" data-bill-id="${b.id}" class="alloc-input" placeholder="0.00" />
+      </div>
+    `).join('') + `
+      <div class="alloc-row">
+        <div><div style="font-weight:700;font-size:13px;">Personal</div><div style="font-size:11px;color:var(--muted);">Keep unallocated</div></div>
+        <input type="number" step="0.01" data-bill-id="PERSONAL" class="alloc-input" placeholder="0.00" />
+      </div>
+    `;
+    document.querySelectorAll('.alloc-input').forEach(inp => inp.oninput = updateAllocRemaining);
+    document.getElementById('eosEarnings').oninput = updateAllocRemaining;
+    updateAllocRemaining();
+    document.getElementById('eosModal').classList.add('open');
+  }
+
+  function updateAllocRemaining() {
+    const gross = Number(document.getElementById('eosEarnings').value || 0);
+    let allocated = 0;
+    document.querySelectorAll('.alloc-input').forEach(i => allocated += Number(i.value || 0));
+    const left = gross - allocated;
+    const el = document.getElementById('eosRemainingLine');
+    el.textContent = `Unassigned: ${fmtMoney(left)}`;
+    el.style.color = Math.abs(left) < 0.01 ? 'var(--green)' : (left < 0 ? 'var(--red)' : 'var(--orange)');
+  }
+
+  function resetShiftUI() {
+    activeShift = null; pendingShift = null;
+    document.getElementById('startStopBtn').textContent = 'Start Shift';
+    document.getElementById('startStopBtn').className = 'btn primary';
+    document.getElementById('waitToggleBtn').disabled = true;
+    document.getElementById('waitToggleBtn').textContent = 'Waiting for Order';
+    document.getElementById('waitToggleBtn').className = 'btn warn';
+    const pill = document.getElementById('shiftStatusPill');
+    pill.textContent = 'Idle'; pill.className = 'status-pill idle';
+    document.getElementById('eosModal').classList.remove('open');
+    updateHud();
+  }
+
+  document.getElementById('eosDiscardBtn').onclick = () => {
+    resetShiftUI();
+  };
+
+  document.getElementById('eosSaveBtn').onclick = () => {
+    const gross = Number(document.getElementById('eosEarnings').value || 0);
+    const app = document.getElementById('eosApp').value;
+    const allocs = [];
+    document.querySelectorAll('.alloc-input').forEach(inp => {
+      const amt = Number(inp.value || 0);
+      if (amt > 0) {
+        const bid = inp.getAttribute('data-bill-id');
+        allocs.push({ billId: bid, amount: amt });
+        if (bid !== 'PERSONAL') {
+          const b = bills.find(x => x.id === bid);
+          if (b) {
+            b.payments = b.payments || [];
+            b.payments.push({ date: todayISO(), amount: amt, shiftId: pendingShift.id });
+          }
+        }
+      }
+    });
+    const fuelCost = (pendingShift.miles / (settings.mpg || 30)) * (settings.fuelPrice || 3.15);
+    const irsDed = pendingShift.miles * (settings.irsRate || 0.76);
+    shifts.unshift({
+      ...pendingShift,
+      earnings: gross, app, fuelCost, irsDed, allocations: allocs
+    });
+    saveJSON(K_SHIFTS, shifts);
+    saveJSON(K_BILLS, bills);
+    resetShiftUI();
+    renderBillsDropdown();
+    renderHistory();
+    renderCalendar();
+  };
+
+  // ---------- Quick Bills Dropdown ----------
+  function renderBillsDropdown() {
+    const dd = document.getElementById('billsDropdown');
+    const mk = monthKey(todayISO());
+    const list = bills
+      .filter(b => monthKey(b.dueDate) === mk)
+      .sort((a,b) => a.dueDate.localeCompare(b.dueDate));
+    if (!list.length) {
+      dd.innerHTML = `<div style="color:var(--muted);font-size:13px;">No bills for this month yet. Add bills in the Calendar tab.</div>`;
+      return;
     }
-    function resumeShift() {
-      if (state !== 'paused') return;
-      state = 'active'; if (pauseStartMs) { downtimeMs += Date.now() - pauseStartMs; pauseStartMs = null; } startTimeMs = Date.now();
-      gpsBadge.textContent = bgWatcherId ? 'Background GPS' : 'Browser GPS'; gpsBadge.className = 'badge active';
-      saveActiveShiftState(); renderControls(); updateLiveUI();
-    }
-    async function resetShiftToIdle(badgeText) {
-      await stopLocationTracking(); clearInterval(timerInterval); timerInterval = null; clearActiveShiftState();
-      state = 'idle'; startTimeMs = null; elapsedBeforePauseMs = 0; pauseStartMs = null; downtimeMs = 0; totalMiles = 0; points = [];
-      routeLine.setLatLngs([]); applyRouteColor(pickNextRouteColor());
-      gpsBadge.textContent = badgeText; gpsBadge.className = 'badge'; renderControls(); updateLiveUI();
-    }
-
-    // ---------- End-of-Shift Summary & Manual Allocation ----------
-    const finishBackdrop = document.getElementById('finishBackdrop');
-    const finEarningsInput = document.getElementById('finEarnings');
-    const finAllocList = document.getElementById('finAllocList');
-
-    function updateAllocationSummary() {
-      const gross = Math.max(0, parseFloat(finEarningsInput.value) || 0);
-      let assigned = 0;
-      finAllocList.querySelectorAll('.alloc-input').forEach(inp => { assigned += Math.max(0, parseFloat(inp.value) || 0); });
-      const rem = gross - assigned;
-      document.getElementById('allocAssigned').textContent = `$${assigned.toFixed(2)}`;
-      const remEl = document.getElementById('allocRemaining');
-      remEl.textContent = `$${rem.toFixed(2)}`;
-      remEl.className = rem < -0.009 ? 'red-text' : (rem > 0.009 ? 'warn-text' : 'green-text');
-    }
-
-    function openFinishPrompt() {
-      pendingDurationMs = getCurrentActiveMs();
-      pendingDowntimeMs = getCurrentDowntimeMs();
-      document.getElementById('finMiles').textContent = totalMiles.toFixed(2);
-      document.getElementById('finCost').textContent = `$${fuelCostForMiles(totalMiles).toFixed(2)}`;
-      document.getElementById('finTime').textContent = formatDuration(pendingDurationMs);
-      document.getElementById('finDowntime').textContent = formatDuration(pendingDowntimeMs);
-      finEarningsInput.value = '';
-
-      const allBills = loadBills();
-      const statusMap = computeBillStatuses(allBills);
-      const monthBills = getCurrentMonthBills();
-
-      let rowsHtml = monthBills.map(b => {
-        const st = statusMap.get(b.id);
-        const needTxt = st.queuedBehind
-          ? `Queued until ${st.queuedBehind}`
-          : st.remainingTotal <= 0.009 ? 'Paid off' : `Need $${st.remainingToday.toFixed(2)} today · Due ${b.dueDate.slice(5)}`;
-        return `
-          <div class="alloc-row">
-            <div class="alloc-info"><div class="alloc-name">${b.name}</div><div class="alloc-sub">${needTxt}</div></div>
-            <input class="alloc-input" type="number" step="0.01" placeholder="0.00" data-alloc-type="bill" data-bill-id="${b.id}" />
+    dd.innerHTML = list.map(b => {
+      const col = billStatusColor(b);
+      const cls = col === 'green' ? 'badge-green' : (col === 'orange' ? 'badge-orange' : 'badge-red');
+      const needToday = billDailyTarget(b);
+      const paid = billPaidTotal(b);
+      const queued = isQueuedLaterSameName(b);
+      return `
+        <div class="bill-row">
+          <div class="bill-row-top">
+            <span>${b.name} (${b.dueDate.slice(5)})</span>
+            <span class="${cls}">${queued ? 'Queued' : fmtMoney(needToday) + ' today'}</span>
           </div>
-        `;
-      }).join('');
-
-      rowsHtml += `
-        <div class="alloc-row">
-          <div class="alloc-info"><div class="alloc-name">Personal</div><div class="alloc-sub">Keep for yourself / unassigned</div></div>
-          <input class="alloc-input" type="number" step="0.01" placeholder="0.00" data-alloc-type="personal" />
+          <div class="bill-row-sub">
+            <span>Paid: ${fmtMoney(paid)} / ${fmtMoney(b.amount)}</span>
+            <span>Left: ${fmtMoney(billRemaining(b))}</span>
+          </div>
         </div>
       `;
+    }).join('');
+  }
+  document.getElementById('billsDropdownBtn').onclick = () => {
+    renderBillsDropdown();
+    document.getElementById('billsDropdown').classList.toggle('open');
+  };
 
-      finAllocList.innerHTML = rowsHtml;
-      finAllocList.querySelectorAll('.alloc-input').forEach(inp => { inp.oninput = updateAllocationSummary; });
-      finEarningsInput.oninput = updateAllocationSummary;
-      updateAllocationSummary();
-      finishBackdrop.classList.add('open');
-    }
+  // ---------- Calendar View ----------
+  let calYear = new Date().getFullYear();
+  let calMonth = new Date().getMonth();
+  let selectedDate = todayISO();
 
-    document.getElementById('cancelFinishBtn').onclick = () => finishBackdrop.classList.remove('open');
-    document.getElementById('discardShiftBtn').onclick = async () => {
-      if (!confirm('Discard this shift without saving it to History?')) return;
-      finishBackdrop.classList.remove('open');
-      await resetShiftToIdle('Discarded');
-    };
+  function renderCalendar() {
+    const titleDate = new Date(calYear, calMonth, 1);
+    document.getElementById('calMonthTitle').textContent =
+      titleDate.toLocaleString('default', { month: 'long', year: 'numeric' });
+    const grid = document.getElementById('calGrid');
+    const dows = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat','Week'];
+    let html = dows.map(d => `<div class="cal-dow">${d}</div>`).join('');
 
-    document.getElementById('confirmSaveShiftBtn').onclick = async () => {
-      const now = new Date(), todayKey = getLocalDateKey(now);
-      const milesRounded = Number(totalMiles.toFixed(2));
-      const irsRate = Number(settings.irsRate) || DEFAULT_SETTINGS.irsRate;
-      const earningsVal = parseFloat(finEarningsInput.value);
-      const earnings = Number.isFinite(earningsVal) && earningsVal >= 0 ? Number(earningsVal.toFixed(2)) : 0;
-      const shiftId = String(now.getTime());
+    const first = new Date(calYear, calMonth, 1);
+    const start = new Date(first);
+    start.setDate(first.getDate() - first.getDay());
+    const t = todayISO();
 
-      const allocations = [];
-      let assignedSum = 0;
-      finAllocList.querySelectorAll('.alloc-input').forEach(inp => {
-        const amt = Math.max(0, parseFloat(inp.value) || 0);
-        if (amt > 0) { assignedSum += amt; allocations.push({ type: inp.dataset.allocType, billId: inp.dataset.billId || null, amount: Number(amt.toFixed(2)) }); }
-      });
-      if (assignedSum > earnings + 0.01) {
-        alert(`You assigned $${assignedSum.toFixed(2)}, which is more than your $${earnings.toFixed(2)} shift earnings.`);
-        return;
+    for (let w = 0; w < 6; w++) {
+      let weekTotal = 0, weekRem = 0;
+      for (let d = 0; d < 7; d++) {
+        const cur = new Date(start);
+        cur.setDate(start.getDate() + w * 7 + d);
+        const iso = `${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,'0')}-${String(cur.getDate()).padStart(2,'0')}`;
+        const isOther = cur.getMonth() !== calMonth;
+        const dayBills = bills.filter(b => b.dueDate === iso);
+        const dayNotes = notes.filter(n => n.date === iso);
+        dayBills.forEach(b => { weekTotal += Number(b.amount || 0); weekRem += billRemaining(b); });
+        html += `
+          <div class="cal-cell ${isOther?'other':''} ${iso===t?'today':''} ${iso===selectedDate?'selected':''}" data-iso="${iso}">
+            <div class="cal-day-num">${cur.getDate()}</div>
+            ${dayBills.slice(0,2).map(b => `<div class="cal-dot-bill">${b.name} ${fmtMoney(b.amount)}</div>`).join('')}
+            ${dayNotes.slice(0,1).map(n => `<div class="cal-dot-note">• ${n.text}</div>`).join('')}
+          </div>
+        `;
       }
-
-      if (allocations.length > 0) {
-        const bills = loadBills();
-        allocations.forEach(a => {
-          if (a.type === 'bill' && a.billId) {
-            const b = bills.find(x => x.id === a.billId);
-            if (b) { if (!Array.isArray(b.payments)) b.payments = []; b.payments.push({ shiftId, date: todayKey, amount: a.amount }); }
-          }
-        });
-        saveBills(bills);
-      }
-
-      const shifts = loadShifts();
-      shifts.push({
-        id: shiftId, date: todayKey, timestamp: now.getTime(), miles: milesRounded,
-        fuelCost: Number(fuelCostForMiles(milesRounded).toFixed(2)), deduction: Number((milesRounded * irsRate).toFixed(2)),
-        irsRate, earnings, durationMs: pendingDurationMs, downtimeMs: pendingDowntimeMs,
-        color: currentRouteColor, allocations, points: points.slice()
-      });
-      saveShifts(shifts);
-      finishBackdrop.classList.remove('open');
-      await resetShiftToIdle('Saved');
-    };
-
-    async function restoreActiveShiftIfAny() {
-      try {
-        const saved = loadJSON(ACTIVE_KEY, null);
-        if (!saved || (saved.state !== 'active' && saved.state !== 'paused')) return;
-        state = saved.state; points = Array.isArray(saved.points) ? saved.points : [];
-        totalMiles = Number(saved.totalMiles) || 0; startTimeMs = saved.startTimeMs || null;
-        elapsedBeforePauseMs = Number(saved.elapsedBeforePauseMs) || 0; pauseStartMs = saved.pauseStartMs || null;
-        downtimeMs = Number(saved.downtimeMs) || 0;
-        if (saved.routeColor) applyRouteColor(saved.routeColor);
-        routeLine.setLatLngs(points);
-        if (points.length > 0) map.setView(points[points.length - 1], 14);
-        renderControls(); updateLiveUI();
-        timerInterval = setInterval(() => { updateLiveUI(); saveActiveShiftState(); }, 1000);
-        if (state === 'active') await startLocationTracking();
-        else { gpsBadge.textContent = 'Downtime'; gpsBadge.className = 'badge paused'; }
-      } catch {}
+      const remCol = weekRem <= 0.009 ? 'var(--green)' : 'var(--orange)';
+      html += `
+        <div class="cal-week-col">
+          <div style="color:var(--red);font-weight:700;">${fmtMoney(weekTotal)}</div>
+          <div style="color:${remCol};font-weight:700;">${fmtMoney(weekRem)}</div>
+        </div>
+      `;
     }
+    grid.innerHTML = html;
+    grid.querySelectorAll('.cal-cell').forEach(c => {
+      c.onclick = () => { selectedDate = c.getAttribute('data-iso'); renderCalendar(); };
+    });
+    renderDayPanel();
+  }
 
-    // ---------- Export / Backup ----------
-        async function downloadFile(filename, content, mime) {
-      try {
-        const file = new File([content], filename, { type: mime });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: filename });
-          return;
-        }
-      } catch (e) {
-        if (e && e.name === 'AbortError') return;
-      }
-      try {
-        if (navigator.share) {
-          await navigator.share({ title: filename, text: content });
-          return;
-        }
-      } catch (e) {
-        if (e && e.name === 'AbortError') return;
-      }
-      try {
-        await navigator.clipboard.writeText(content);
-        alert('Backup copied to clipboard! Paste it into Samsung Notes to save.');
-        return;
-      } catch {}
-      prompt('Copy this backup text and save it in Samsung Notes:', content);
-    }
-
-    function exportCSV() {
-      const shifts = loadShifts();
-      const header = ['Date','Miles','FuelCost','Deduction','IRSRate','Earnings','NetProfit','ActiveMinutes','DowntimeMinutes','Color'];
-      const rows = shifts.map(s => {
-        const miles = Number(s.miles)||0, fuel = Number(s.fuelCost)||0, rate = Number(s.irsRate)||DEFAULT_SETTINGS.irsRate;
-        const ded = s.deduction !== undefined ? Number(s.deduction) : Number((miles * rate).toFixed(2));
-        const earn = Number(s.earnings)||0;
-        return [s.date, miles.toFixed(2), fuel.toFixed(2), ded.toFixed(2), rate.toFixed(3), earn.toFixed(2), (earn - fuel).toFixed(2),
-          ((Number(s.durationMs)||0)/60000).toFixed(1), ((Number(s.downtimeMs)||0)/60000).toFixed(1), s.color || '#22c55e'].join(',');
-      });
-      downloadFile(`routeledger-shifts-${new Date().toISOString().slice(0,10)}.csv`, [header.join(','), ...rows].join('\n'), 'text/csv');
-    }
-    function exportJSONBackup() {
-      downloadFile(`routeledger-backup-${new Date().toISOString().slice(0,10)}.json`,
-        JSON.stringify({ exportedAt: new Date().toISOString(), settings: loadSettings(), shifts: loadShifts(), bills: loadBills(), billNames: loadBillNames(), notes: loadNotes() }),
-        'application/json');
-    }
-    const restoreInput = document.getElementById('restoreFileInput');
-    restoreInput.onchange = e => {
-      const file = e.target.files[0]; if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const data = JSON.parse(String(reader.result));
-          if (data.settings) { settings = { ...DEFAULT_SETTINGS, ...data.settings }; saveSettings(settings); }
-          if (Array.isArray(data.shifts)) saveShifts(data.shifts);
-          if (Array.isArray(data.bills)) saveBills(data.bills);
-          if (Array.isArray(data.billNames)) localStorage.setItem(BILL_NAMES_KEY, JSON.stringify(data.billNames));
-          if (Array.isArray(data.notes)) saveNotes(data.notes);
-          updateLiveUI(); alert('Backup restored.'); renderView();
-        } catch { alert('Invalid backup file.'); }
-        restoreInput.value = '';
+  function renderDayPanel() {
+    const p = document.getElementById('calDayPanel');
+    const dayBills = bills.filter(b => b.dueDate === selectedDate);
+    const dayNotes = notes.filter(n => n.date === selectedDate);
+    p.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong>${selectedDate}</strong>
+        <button id="addEntryBtn" class="btn small primary">+ Add Bill / Note</button>
+      </div>
+      ${dayBills.map(b => `
+        <div class="bill-row" style="display:flex;justify-content:space-between;align-items:center;">
+          <div><strong>${b.name}</strong> — ${fmtMoney(b.amount)} <span style="color:var(--muted);font-size:12px;">(Left: ${fmtMoney(billRemaining(b))})</span></div>
+          <button class="btn small danger" data-del-bill="${b.id}">Del</button>
+        </div>
+      `).join('')}
+      ${dayNotes.map(n => `
+        <div class="bill-row" style="display:flex;justify-content:space-between;align-items:center;">
+          <div>• ${n.text}</div>
+          <button class="btn small danger" data-del-note="${n.id}">Del</button>
+        </div>
+      `).join('')}
+      ${!dayBills.length && !dayNotes.length ? `<div style="color:var(--muted);font-size:12px;">No bills or notes on this day.</div>` : ''}
+    `;
+    document.getElementById('addEntryBtn').onclick = () => openDayModal(selectedDate);
+    p.querySelectorAll('[data-del-bill]').forEach(btn => {
+      btn.onclick = () => {
+        bills = bills.filter(x => x.id !== btn.getAttribute('data-del-bill'));
+        saveJSON(K_BILLS, bills); renderCalendar(); renderBillsDropdown(); renderHistory();
       };
-      reader.readAsText(file);
+    });
+    p.querySelectorAll('[data-del-note]').forEach(btn => {
+      btn.onclick = () => {
+        notes = notes.filter(x => x.id !== btn.getAttribute('data-del-note'));
+        saveJSON(K_NOTES, notes); renderCalendar();
+      };
+    });
+  }
+
+  function openDayModal(iso) {
+    document.getElementById('dayModalTitle').textContent = `Add Entry for ${iso}`;
+    document.getElementById('dmBillName').value = '';
+    document.getElementById('dmBillAmount').value = '';
+    document.getElementById('dmNoteText').value = '';
+    const chips = document.getElementById('dmNameChips');
+    chips.innerHTML = savedBillNames.map(n => `<span class="chip" data-chip="${n}">${n}</span>`).join('');
+    chips.querySelectorAll('.chip').forEach(ch => {
+      ch.onclick = () => document.getElementById('dmBillName').value = ch.getAttribute('data-chip');
+    });
+    document.getElementById('dayModal').classList.add('open');
+  }
+
+  document.getElementById('dmType').onchange = (e) => {
+    const isBill = e.target.value === 'bill';
+    document.getElementById('dmBillFields').style.display = isBill ? 'block' : 'none';
+    document.getElementById('dmNoteFields').style.display = isBill ? 'none' : 'block';
+  };
+  document.getElementById('dmCancelBtn').onclick = () => document.getElementById('dayModal').classList.remove('open');
+  document.getElementById('dmSaveBtn').onclick = () => {
+    const type = document.getElementById('dmType').value;
+    if (type === 'bill') {
+      const name = document.getElementById('dmBillName').value.trim();
+      const amount = Number(document.getElementById('dmBillAmount').value || 0);
+      if (!name || amount <= 0) return;
+      bills.push({ id: 'b_' + Date.now(), name, amount, dueDate: selectedDate, payments: [] });
+      if (!savedBillNames.includes(name)) {
+        savedBillNames.push(name); saveJSON(K_NAMES, savedBillNames);
+      }
+      saveJSON(K_BILLS, bills);
+    } else {
+      const text = document.getElementById('dmNoteText').value.trim();
+      if (!text) return;
+      notes.push({ id: 'n_' + Date.now(), date: selectedDate, text });
+      saveJSON(K_NOTES, notes);
+    }
+    document.getElementById('dayModal').classList.remove('open');
+    renderCalendar(); renderBillsDropdown(); renderHistory();
+  };
+
+  document.getElementById('calPrevBtn').onclick = () => { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); };
+  document.getElementById('calNextBtn').onclick = () => { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendar(); };
+
+  // Save & Upload Calendar JSON
+  document.getElementById('saveCalBtn').onclick = () => {
+    const payload = JSON.stringify({ exportedAt: new Date().toISOString(), bills, notes, savedBillNames }, null, 2);
+    downloadFile(`routeledger-calendar-${todayISO()}.json`, payload, 'application/json');
+  };
+  document.getElementById('uploadCalBtn').onclick = () => document.getElementById('uploadCalInput').click();
+  document.getElementById('uploadCalInput').onchange = (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const d = JSON.parse(r.result);
+        if (Array.isArray(d.bills)) bills = d.bills;
+        if (Array.isArray(d.notes)) notes = d.notes;
+        if (Array.isArray(d.savedBillNames)) savedBillNames = d.savedBillNames;
+        saveJSON(K_BILLS, bills); saveJSON(K_NOTES, notes); saveJSON(K_NAMES, savedBillNames);
+        renderCalendar(); renderBillsDropdown(); renderHistory();
+        alert('Calendar backup restored!');
+      } catch { alert('Invalid calendar JSON file.'); }
     };
+    r.readAsText(file);
+  };
 
-    // ---------- Modal Routing ----------
-    const modalBackdrop = document.getElementById('modalBackdrop');
-    const modalTitle = document.getElementById('modalTitle');
-    const modalBody = document.getElementById('modalBody');
-    const backBtn = document.getElementById('backBtn');
+  // ---------- History View (Day / Week / Month + Long-Press Delete) ----------
+  let hFilter = 'day';
+  document.querySelectorAll('[data-hfilter]').forEach(btn => {
+    btn.onclick = () => {
+      hFilter = btn.getAttribute('data-hfilter');
+      document.querySelectorAll('[data-hfilter]').forEach(b => b.classList.remove('primary'));
+      btn.classList.add('primary');
+      renderHistory();
+    };
+  });
 
-    let viewStack = [];
-    const nowInit = new Date();
-    let calYear = nowInit.getFullYear(), calMonth = nowInit.getMonth(), calSelectedDate = getLocalDateKey(nowInit);
-
-    function openSettingsModal() { viewStack = [{ view: 'settings' }]; renderView(); modalBackdrop.classList.add('open'); }
-    function openCalendarModal() { viewStack = [{ view: 'calendar' }]; renderView(); modalBackdrop.classList.add('open'); }
-    function closeModal() { modalBackdrop.classList.remove('open'); }
-    function pushView(v) { viewStack.push(v); renderView(); }
-    function popView() { if (viewStack.length > 1) { viewStack.pop(); renderView(); } }
-
-    document.getElementById('openSettingsBtn').onclick = openSettingsModal;
-    document.getElementById('openCalendarBtn').onclick = openCalendarModal;
-    document.getElementById('closeModalBtn').onclick = closeModal;
-    backBtn.onclick = popView;
-    modalBackdrop.addEventListener('click', e => { if (e.target === modalBackdrop) closeModal(); });
-
-    function deleteShiftById(shiftId) {
-      saveShifts(loadShifts().filter(s => String(s.id) !== String(shiftId)));
-      const bills = loadBills();
-      let changed = false;
-      bills.forEach(b => {
-        if (Array.isArray(b.payments)) {
-          const prev = b.payments.length;
-          b.payments = b.payments.filter(p => String(p.shiftId) !== String(shiftId));
-          if (b.payments.length !== prev) changed = true;
-        }
-      });
-      if (changed) saveBills(bills);
+  function renderHistory() {
+    document.getElementById('historyBalance').textContent = fmtMoney(computeCurrentBalance());
+    const groups = {};
+    shifts.forEach(s => {
+      const k = hFilter === 'day' ? s.date : (hFilter === 'week' ? weekStartISO(s.date) : monthKey(s.date));
+      (groups[k] = groups[k] || []).push(s);
+    });
+    const keys = Object.keys(groups).sort((a,b) => b.localeCompare(a));
+    const el = document.getElementById('historyList');
+    if (!keys.length) {
+      el.innerHTML = `<div class="card" style="color:var(--muted);">No shifts saved yet.</div>`;
+      return;
     }
-
-    function replayShiftOnMap(shift) {
-      if (!shift.points || shift.points.length < 2) { alert('No saved GPS route points for this shift.'); return; }
-      closeModal();
-      const color = shift.color || '#38bdf8';
-      replayLine.setStyle({ color }); replayLine.setLatLngs(shift.points);
-      map.fitBounds(replayLine.getBounds(), { padding: [36, 36] });
-      replayText.textContent = `${shift.date} · ${Number(shift.miles).toFixed(2)} mi`;
-      replayBanner.classList.add('show');
-    }
-
-    function getWeekOfMonth(dateObj) { return Math.ceil(dateObj.getDate() / 7); }
-    function getWeekRangeLabel(year, monthIdx, weekNum) {
-      const startDay = (weekNum - 1) * 7 + 1;
-      const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
-      return `${MONTH_NAMES[monthIdx].slice(0, 3)} ${startDay}–${Math.min(weekNum * 7, daysInMonth)}`;
-    }
-
-    function groupShiftsHierarchy() {
-      const shifts = loadShifts(), tree = {};
-      const empty = () => ({ miles: 0, cost: 0, ded: 0, earn: 0, dur: 0, down: 0, count: 0 });
-      for (const s of shifts) {
-        const d = s.timestamp ? new Date(s.timestamp) : new Date(s.date + 'T12:00:00');
-        const y = d.getFullYear(), m = d.getMonth(), w = getWeekOfMonth(d), dayKey = s.date || getLocalDateKey(d);
-        if (!tree[y]) tree[y] = { ...empty(), months: {} };
-        if (!tree[y].months[m]) tree[y].months[m] = { ...empty(), weeks: {} };
-        if (!tree[y].months[m].weeks[w]) tree[y].months[m].weeks[w] = { ...empty(), days: {} };
-        if (!tree[y].months[m].weeks[w].days[dayKey]) tree[y].months[m].weeks[w].days[dayKey] = { ...empty(), shifts: [] };
-        const miles = Number(s.miles)||0, cost = Number(s.fuelCost)||0, rate = Number(s.irsRate)||DEFAULT_SETTINGS.irsRate;
-        const ded = s.deduction !== undefined ? Number(s.deduction) : miles * rate;
-        const earn = Number(s.earnings)||0, dur = Number(s.durationMs)||0, down = Number(s.downtimeMs)||0;
-        for (const b of [tree[y], tree[y].months[m], tree[y].months[m].weeks[w], tree[y].months[m].weeks[w].days[dayKey]]) {
-          b.miles += miles; b.cost += cost; b.ded += ded; b.earn += earn; b.dur += dur; b.down += down; b.count += 1;
-        }
-        tree[y].months[m].weeks[w].days[dayKey].shifts.push(s);
-      }
-      return tree;
-    }
-
-    function wireAccordions() {
-      modalBody.querySelectorAll('.acc-head').forEach(head => {
-        head.onclick = () => {
-          const block = head.closest('.acc-block'); if (!block) return;
-          const isOpen = block.classList.toggle('open');
-          const chev = head.querySelector('.acc-chevron');
-          if (chev) chev.textContent = isOpen ? '▾' : '▸';
-        };
-      });
-    }
-
-    function wireShiftRowsWithLongPress() {
-      modalBody.querySelectorAll('[data-shift-id]').forEach(el => {
-        const id = el.dataset.shiftId;
-        let timer = null, longPressed = false;
-        const start = () => {
-          longPressed = false;
-          timer = setTimeout(() => {
-            longPressed = true;
-            if (confirm('Delete this shift from History?')) { deleteShiftById(id); renderView(); }
-          }, 600);
-        };
-        const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
-        el.addEventListener('touchstart', start, { passive: true });
-        el.addEventListener('touchend', cancel); el.addEventListener('touchmove', cancel);
-        el.addEventListener('mousedown', start); el.addEventListener('mouseup', cancel); el.addEventListener('mouseleave', cancel);
-        el.addEventListener('click', () => {
-          if (longPressed) return;
-          const found = loadShifts().find(s => String(s.id) === String(id));
-          if (found) replayShiftOnMap(found);
-        });
-      });
-    }
-
-    function renderView() {
-      const current = viewStack[viewStack.length - 1];
-      backBtn.style.display = viewStack.length > 1 ? 'inline-block' : 'none';
-
-      if (current.view === 'settings') {
-        modalTitle.textContent = 'Settings';
-        modalBody.innerHTML = `
-          <div class="nav-card" id="openHistoryCard"><div><div class="nav-card-title">History</div><div class="nav-card-sub">Month › Week › Day › Shift (long-press to delete)</div></div><div class="nav-arrow">›</div></div>
-          <div class="nav-card" id="openCalCard"><div><div class="nav-card-title">Calendar & Bills</div><div class="nav-card-sub">Weekly targets, queued bills, and text notes</div></div><div class="nav-arrow">›</div></div>
-          <div class="nav-card" id="openManualCard"><div><div class="nav-card-title">+ Add Manual Shift</div><div class="nav-card-sub">Log a past date, miles, and earnings</div></div><div class="nav-arrow">›</div></div>
-          <div class="divider"></div>
-          <div class="section-label">Vehicle & Tax Rates</div>
-          <div class="field"><label>Fuel Price ($ / gallon)</label><input id="inpGas" type="number" step="0.01" value="${settings.gasPrice}" /></div>
-          <div class="field"><label>Vehicle MPG</label><input id="inpMpg" type="number" step="0.1" value="${settings.mpg}" /></div>
-          <div class="field"><label>IRS Mileage Rate ($ / mile)</label><input id="inpIrs" type="number" step="0.001" value="${settings.irsRate}" /></div>
-          <button id="saveSettingsBtn" class="btn btn-start" style="width:100%;">Save Settings</button>
-          <div class="divider"></div>
-          <div class="btn-row">
-            <button id="btnExportCsv" class="btn btn-sec" style="padding:11px;">Export CSV</button>
-            <button id="btnBackupJson" class="btn btn-sec" style="padding:11px;">Backup JSON</button>
+    el.innerHTML = keys.map(k => {
+      const list = groups[k];
+      const earn = list.reduce((s,x)=>s+Number(x.earnings||0),0);
+      const miles = list.reduce((s,x)=>s+Number(x.miles||0),0);
+      const irs = list.reduce((s,x)=>s+Number(x.irsDed||0),0);
+      const fuel = list.reduce((s,x)=>s+Number(x.fuelCost||0),0);
+      return `
+        <div class="card">
+          <strong>${hFilter === 'week' ? 'Week of ' + k : k}</strong>
+          <div class="summary-strip">
+            <div class="summary-chip">Earned<strong>${fmtMoney(earn)}</strong></div>
+            <div class="summary-chip">Miles<strong>${miles.toFixed(1)}</strong></div>
+            <div class="summary-chip">IRS Ded<strong>${fmtMoney(irs)}</strong></div>
+            <div class="summary-chip">Fuel<strong>${fmtMoney(fuel)}</strong></div>
           </div>
-          <button id="btnRestoreJson" class="btn btn-sec" style="width:100%; margin-top:8px; padding:11px;">Restore JSON Backup</button>
-        `;
-        document.getElementById('openHistoryCard').onclick = () => pushView({ view: 'years' });
-        document.getElementById('openCalCard').onclick = () => pushView({ view: 'calendar' });
-        document.getElementById('openManualCard').onclick = () => pushView({ view: 'manual' });
-        document.getElementById('btnExportCsv').onclick = exportCSV;
-        document.getElementById('btnBackupJson').onclick = exportJSONBackup;
-        document.getElementById('btnRestoreJson').onclick = () => restoreInput.click();
-        document.getElementById('saveSettingsBtn').onclick = () => {
-          settings = {
-            gasPrice: parseFloat(document.getElementById('inpGas').value) || DEFAULT_SETTINGS.gasPrice,
-            mpg: parseFloat(document.getElementById('inpMpg').value) || DEFAULT_SETTINGS.mpg,
-            irsRate: parseFloat(document.getElementById('inpIrs').value) || DEFAULT_SETTINGS.irsRate
-          };
-          saveSettings(settings); updateLiveUI();
-          const btn = document.getElementById('saveSettingsBtn'); btn.textContent = 'Saved ✓';
-          setTimeout(() => { btn.textContent = 'Save Settings'; }, 1200);
-        };
-        return;
-      }
-
-      if (current.view === 'manual') {
-        modalTitle.textContent = 'Add Manual Shift';
-        const today = getLocalDateKey(new Date());
-        modalBody.innerHTML = `
-          <div class="field"><label>Date</label><input id="manDate" type="date" value="${today}" /></div>
-          <div class="field"><label>Miles Driven</label><input id="manMiles" type="number" step="0.01" placeholder="e.g. 64.5" /></div>
-          <div class="field"><label>Gross Earnings ($)</label><input id="manEarn" type="number" step="0.01" placeholder="e.g. 110.00" /></div>
-          <button id="saveManualBtn" class="btn btn-start" style="width:100%;">Save Shift</button>
-        `;
-        document.getElementById('saveManualBtn').onclick = () => {
-          const dateStr = document.getElementById('manDate').value || today;
-          const miles = parseFloat(document.getElementById('manMiles').value) || 0;
-          if (miles <= 0) { alert('Enter miles greater than 0.'); return; }
-          const earn = parseFloat(document.getElementById('manEarn').value) || 0;
-          const rate = Number(settings.irsRate) || DEFAULT_SETTINGS.irsRate;
-          const shifts = loadShifts();
-          shifts.push({
-            id: String(Date.now()), date: dateStr, timestamp: new Date(dateStr + 'T12:00:00').getTime(),
-            miles: Number(miles.toFixed(2)), fuelCost: Number(fuelCostForMiles(miles).toFixed(2)),
-            deduction: Number((miles * rate).toFixed(2)), irsRate: rate, earnings: Number(earn.toFixed(2)),
-            durationMs: 0, downtimeMs: 0, color: ROUTE_COLORS[shifts.length % ROUTE_COLORS.length], allocations: [], points: []
-          });
-          saveShifts(shifts); viewStack = [{ view: 'settings' }, { view: 'years' }]; renderView();
-        };
-        return;
-      }
-
-      if (current.view === 'calendar') {
-        modalTitle.textContent = 'Calendar & Bills';
-        const firstDay = new Date(calYear, calMonth, 1).getDay();
-        const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
-        const todayKey = getLocalDateKey(new Date());
-        const allBills = loadBills();
-        const statusMap = computeBillStatuses(allBills, todayKey);
-        const allNotes = loadNotes();
-        const allShifts = loadShifts();
-
-        // Build calendar rows (Sun-Sat + 8th Week Summary column)
-        const slots = [];
-        for (let i = 0; i < firstDay; i++) slots.push(null);
-        for (let day = 1; day <= daysInMonth; day++) {
-          slots.push(`${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
-        }
-        while (slots.length % 7 !== 0) slots.push(null);
-
-        let rowsHtml = `
-          <div class="cal-row">
-            ${['S','M','T','W','T','F','S'].map(d => `<div class="cal-dow">${d}</div>`).join('')}
-            <div class="cal-dow">Week</div>
-          </div>
-        `;
-
-        for (let r = 0; r < slots.length; r += 7) {
-          const weekSlots = slots.slice(r, r + 7);
-          let wkTotalNeeded = 0;
-          let wkRemaining = 0;
-
-          const dayCells = weekSlots.map(dk => {
-            if (!dk) return `<div class="cal-cell empty"></div>`;
-            const dayBills = allBills.filter(b => b.dueDate === dk);
-            dayBills.forEach(b => {
-              const st = statusMap.get(b.id);
-              if (st && !st.queuedBehind) {
-                wkTotalNeeded += st.total;
-                wkRemaining += st.remainingTotal;
-              }
-            });
-            const hasBill = dayBills.length > 0;
-            const hasNote = allNotes.some(n => n.date === dk);
-            const hasShift = allShifts.some(s => s.date === dk);
-            const dots = (hasBill ? `<span class="c-dot" style="background:#ef4444;"></span>` : '') +
-                         (hasNote ? `<span class="c-dot" style="background:#38bdf8;"></span>` : '') +
-                         (hasShift ? `<span class="c-dot" style="background:#22c55e;"></span>` : '');
-            const cls = `cal-cell${dk === todayKey ? ' today' : ''}${dk === calSelectedDate ? ' selected' : ''}`;
-            return `<div class="${cls}" data-cal-date="${dk}"><span class="cal-day-num">${Number(dk.slice(8))}</span><div class="cal-dots">${dots}</div></div>`;
-          }).join('');
-
-          const remColor = wkRemaining <= 0.009 ? 'green-text' : 'warn-text';
-          const wkCell = wkTotalNeeded > 0
-            ? `<div class="cal-wk-sum"><span class="cal-wk-total red-text">$${Math.round(wkTotalNeeded)}</span><span class="cal-wk-rem ${remColor}">$${Math.round(wkRemaining)}</span></div>`
-            : `<div class="cal-wk-sum"><span class="cal-wk-total" style="color:var(--muted);">—</span></div>`;
-
-          rowsHtml += `<div class="cal-row">${dayCells}${wkCell}</div>`;
-        }
-
-        const selBills = allBills.filter(b => b.dueDate === calSelectedDate);
-        const selNotes = allNotes.filter(n => n.date === calSelectedDate);
-        const savedNames = loadBillNames();
-
-        const chipsHtml = savedNames.length > 0
-          ? `<div class="chip-row">${savedNames.map(n => `<button type="button" class="name-chip" data-fill-name="${n.replace(/"/g, '&quot;')}">${n}</button>`).join('')}</div>`
-          : '';
-
-        const billsHtml = selBills.map(b => {
-          const st = statusMap.get(b.id);
-          const badgeTxt = st.queuedBehind ? `Queued until ${st.queuedBehind}` : st.remainingTotal <= 0.009 ? 'Paid ✓' : st.remainingToday <= 0.009 ? 'Today Met ✓' : `Need $${st.remainingToday.toFixed(2)} today`;
-          return `
-            <div class="item-card">
-              <div class="item-card-top"><strong>${b.name} — $${st.total.toFixed(2)}</strong><button class="icon-btn" style="padding:3px 7px; font-size:11px; color:#f87171;" data-del-bill="${b.id}">Delete</button></div>
-              <div class="bill-dd-sub">Paid: $${st.paidTotal.toFixed(2)} · Left: $${st.remainingTotal.toFixed(2)} · ${st.daysLeftInclusive}d left</div>
-              <div class="bill-dd-today ${st.statusClass}"><span>${badgeTxt}</span><span>$${st.paidToday.toFixed(2)} today</span></div>
+          ${list.map(sh => `
+            <div class="shift-item" data-shift-id="${sh.id}">
+              <div class="shift-item-top">
+                <span>${sh.date} • ${sh.app || 'Shift'}</span>
+                <span style="color:var(--green);">${fmtMoney(sh.earnings)}</span>
+              </div>
+              <div class="shift-item-sub">
+                ${sh.miles.toFixed(2)} mi • Time ${fmtDur(sh.durationSec||0)} • Wait ${fmtMMSS(sh.waitSec||0)}
+              </div>
             </div>
-          `;
-        }).join('');
+          `).join('')}
+        </div>
+      `;
+    }).join('');
 
-        const notesHtml = selNotes.map(n => `
-          <div class="item-card"><div class="item-card-top"><span>${n.text}</span><button class="icon-btn" style="padding:3px 7px; font-size:11px; color:#f87171;" data-del-note="${n.id}">Delete</button></div></div>
-        `).join('');
+    // Long-press to delete shift
+    el.querySelectorAll('.shift-item').forEach(row => {
+      let pressTimer = null;
+      const startPress = () => {
+        pressTimer = setTimeout(() => {
+          const id = row.getAttribute('data-shift-id');
+          if (confirm('Delete this shift permanently?')) {
+            shifts = shifts.filter(s => s.id !== id);
+            saveJSON(K_SHIFTS, shifts);
+            renderHistory();
+          }
+        }, 650);
+      };
+      const cancelPress = () => clearTimeout(pressTimer);
+      row.addEventListener('touchstart', startPress, { passive: true });
+      row.addEventListener('touchend', cancelPress);
+      row.addEventListener('touchmove', cancelPress);
+      row.addEventListener('mousedown', startPress);
+      row.addEventListener('mouseup', cancelPress);
+      row.addEventListener('mouseleave', cancelPress);
+    });
+  }
 
-        modalBody.innerHTML = `
-          <div class="cal-nav">
-            <button id="calPrevBtn" class="icon-btn">‹</button>
-            <strong>${MONTH_NAMES[calMonth]} ${calYear}</strong>
-            <button id="calNextBtn" class="icon-btn">›</button>
-          </div>
-          <div class="cal-table">${rowsHtml}</div>
-          <div class="section-label">Selected Date: ${calSelectedDate}</div>
-          ${billsHtml}${notesHtml}
-          <div class="divider"></div>
-          <div class="section-label">Add Bill Due on ${calSelectedDate}</div>
-          ${chipsHtml}
-          <div class="btn-row" style="grid-template-columns: 1.5fr 1fr; margin-bottom:8px;">
-            <input id="newBillName" type="text" placeholder="Bill name (e.g. Car Note)" style="padding:9px 10px; border-radius:9px; border:1px solid var(--border); background:var(--bg); color:var(--text);" />
-            <input id="newBillAmt" type="number" step="0.01" placeholder="$300" style="padding:9px 10px; border-radius:9px; border:1px solid var(--border); background:var(--bg); color:var(--text);" />
-          </div>
-          <button id="addBillBtn" class="btn btn-start" style="width:100%; padding:10px; margin-bottom:14px;">+ Add Bill</button>
-          <div class="section-label">Add Text Note / Event on ${calSelectedDate}</div>
-          <div class="field"><input id="newNoteText" type="text" placeholder="e.g. Oil change at 2pm" /></div>
-          <button id="addNoteBtn" class="btn btn-sec" style="width:100%; padding:10px;">+ Add Note</button>
-        `;
+  // ---------- Settings & Backups ----------
+  function syncSettingsInputs() {
+    document.getElementById('setFuelPrice').value = settings.fuelPrice;
+    document.getElementById('setMpg').value = settings.mpg;
+    document.getElementById('setIrsRate').value = settings.irsRate;
+    document.getElementById('setAtlasUrl').value = settings.atlasUrl || '';
+  }
+  document.getElementById('saveSettingsBtn').onclick = () => {
+    settings.fuelPrice = Number(document.getElementById('setFuelPrice').value || 3.15);
+    settings.mpg = Number(document.getElementById('setMpg').value || 30);
+    settings.irsRate = Number(document.getElementById('setIrsRate').value || 0.76);
+    settings.atlasUrl = document.getElementById('setAtlasUrl').value.trim();
+    saveJSON(K_SETTINGS, settings);
+    alert('Settings saved!');
+  };
+  document.getElementById('backupJsonBtn').onclick = () => {
+    const payload = JSON.stringify({ exportedAt: new Date().toISOString(), shifts, bills, notes, savedBillNames, settings }, null, 2);
+    downloadFile(`routeledger-backup-${todayISO()}.json`, payload, 'application/json');
+  };
+  document.getElementById('restoreJsonBtn').onclick = () => document.getElementById('restoreJsonInput').click();
+  document.getElementById('restoreJsonInput').onchange = (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const d = JSON.parse(r.result);
+        if (Array.isArray(d.shifts)) shifts = d.shifts;
+        if (Array.isArray(d.bills)) bills = d.bills;
+        if (Array.isArray(d.notes)) notes = d.notes;
+        if (Array.isArray(d.savedBillNames)) savedBillNames = d.savedBillNames;
+        if (d.settings) settings = { ...settings, ...d.settings };
+        saveJSON(K_SHIFTS, shifts); saveJSON(K_BILLS, bills); saveJSON(K_NOTES, notes);
+        saveJSON(K_NAMES, savedBillNames); saveJSON(K_SETTINGS, settings);
+        syncSettingsInputs(); renderCalendar(); renderBillsDropdown(); renderHistory();
+        alert('Backup restored!');
+      } catch { alert('Invalid backup JSON file.'); }
+    };
+    r.readAsText(file);
+  };
+  document.getElementById('exportCsvBtn').onclick = () => {
+    const header = 'date,app,miles,durationSec,waitSec,earnings,fuelCost,irsDed\n';
+    const rows = shifts.map(s => `${s.date},${s.app||''},${s.miles.toFixed(2)},${s.durationSec||0},${Math.round(s.waitSec||0)},${s.earnings||0},${(s.fuelCost||0).toFixed(2)},${(s.irsDed||0).toFixed(2)}`).join('\n');
+    downloadFile(`routeledger-shifts-${todayISO()}.csv`, header + rows, 'text/csv');
+  };
 
-        document.getElementById('calPrevBtn').onclick = () => { calMonth -= 1; if (calMonth < 0) { calMonth = 11; calYear -= 1; } renderView(); };
-        document.getElementById('calNextBtn').onclick = () => { calMonth += 1; if (calMonth > 11) { calMonth = 0; calYear += 1; } renderView(); };
-        modalBody.querySelectorAll('[data-cal-date]').forEach(el => { el.onclick = () => { calSelectedDate = el.dataset.calDate; renderView(); }; });
-        modalBody.querySelectorAll('[data-fill-name]').forEach(chip => {
-          chip.onclick = () => { document.getElementById('newBillName').value = chip.dataset.fillName; };
-        });
-        document.getElementById('addBillBtn').onclick = () => {
-          const name = document.getElementById('newBillName').value.trim();
-          const amount = parseFloat(document.getElementById('newBillAmt').value) || 0;
-          if (!name || amount <= 0) { alert('Enter a bill name and amount greater than 0.'); return; }
-          saveBillName(name);
-          const bills = loadBills();
-          bills.push({ id: 'b_' + Date.now(), name, amount: Number(amount.toFixed(2)), dueDate: calSelectedDate, payments: [] });
-          saveBills(bills); renderView();
-        };
-        document.getElementById('addNoteBtn').onclick = () => {
-          const text = document.getElementById('newNoteText').value.trim(); if (!text) return;
-          const notes = loadNotes(); notes.push({ id: 'n_' + Date.now(), date: calSelectedDate, text });
-          saveNotes(notes); renderView();
-        };
-        modalBody.querySelectorAll('[data-del-bill]').forEach(btn => {
-          btn.onclick = () => { if (confirm('Delete this bill?')) { saveBills(loadBills().filter(b => b.id !== btn.dataset.delBill)); renderView(); } };
-        });
-        modalBody.querySelectorAll('[data-del-note]').forEach(btn => {
-          btn.onclick = () => { saveNotes(loadNotes().filter(n => n.id !== btn.dataset.delNote)); renderView(); };
-        });
+  // ---------- Navigation ----------
+  function showView(name) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById(`view-${name}`).classList.add('active');
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-view') === name));
+    document.getElementById('billsDropdown').classList.remove('open');
+    if (name === 'map') setTimeout(() => map.invalidateSize(), 150);
+    if (name === 'calendar') renderCalendar();
+    if (name === 'history') renderHistory();
+    if (name === 'settings') syncSettingsInputs();
+  }
+  document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => showView(b.getAttribute('data-view')));
+  document.getElementById('topSettingsBtn').onclick = () => showView('settings');
+  document.getElementById('openHistoryFromSettingsBtn').onclick = () => showView('history');
+
+  // ---------- Atlas Assistant (Press-and-Hold + RouteLedger Commands + Cross-App Switching) ----------
+  const atlasBtn = document.getElementById('atlasOrbBtn');
+  const atlasDrawer = document.getElementById('atlasDrawer');
+  const atlasOut = document.getElementById('atlasTranscript');
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null;
+
+  function atlasSpeak(text) {
+    atlasOut.textContent = text;
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      window.speechSynthesis.speak(u);
+    }
+  }
+
+  function handleAtlasCommand(raw) {
+    const q = (raw || '').trim();
+    const low = q.toLowerCase();
+    if (!q) return;
+
+    // Cross-app switching to Atlas tabs
+    if (low.includes('war room') || low.includes('war board')) {
+      atlasSpeak('Opening Atlas War Room.');
+      if (settings.atlasUrl) window.open(`${settings.atlasUrl}#warroom`, '_blank');
+      return;
+    }
+    if (low.includes('intel')) {
+      atlasSpeak('Opening Atlas Intel.');
+      if (settings.atlasUrl) window.open(`${settings.atlasUrl}#intel`, '_blank');
+      return;
+    }
+    // Balance
+    if (low.includes('balance') || low.includes('how much money')) {
+      atlasSpeak(`Your current RouteLedger balance is ${fmtMoney(computeCurrentBalance())}.`);
+      return;
+    }
+    // Weekly earnings
+    if (low.includes('this week') || low.includes('per week')) {
+      const ws = weekStartISO(todayISO());
+      const total = shifts.filter(s => s.date >= ws).reduce((s,x)=>s+Number(x.earnings||0),0);
+      atlasSpeak(`You have made ${fmtMoney(total)} so far this week.`);
+      return;
+    }
+    // Per-app earnings
+    const apps = ['doordash', 'uber', 'spark', 'amazon flex'];
+    const foundApp = apps.find(a => low.includes(a));
+    if (foundApp) {
+      const total = shifts.filter(s => (s.app||'').toLowerCase().includes(foundApp)).reduce((s,x)=>s+Number(x.earnings||0),0);
+      atlasSpeak(`Total recorded on ${foundApp} is ${fmtMoney(total)}.`);
+      return;
+    }
+    // Upcoming bills
+    if (low.includes('bill') && (low.includes('upcoming') || low.includes('due') || low.includes('status') || low.includes('coming'))) {
+      const t = todayISO();
+      const up = bills.filter(b => b.dueDate >= t && billRemaining(b) > 0.009).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,3);
+      if (!up.length) return atlasSpeak('You have no unpaid upcoming bills.');
+      atlasSpeak('Upcoming bills: ' + up.map(b => `${b.name}, ${fmtMoney(billRemaining(b))} left, due ${b.dueDate}`).join('. '));
+      return;
+    }
+    // Add a bill via voice: "add $120 phone bill due 2027-01-15"
+    if (low.startsWith('add ') && low.includes('bill')) {
+      const amtMatch = q.match(/\$?(\d+(?:\.\d{1,2})?)/);
+      const dateMatch = q.match(/(\d{4}-\d{2}-\d{2})/);
+      const name = q.replace(/add|\$?\d+(?:\.\d{1,2})?|bill|due|\d{4}-\d{2}-\d{2}/gi, '').trim() || 'Bill';
+      const amount = amtMatch ? Number(amtMatch[1]) : 0;
+      const dueDate = dateMatch ? dateMatch[1] : todayISO();
+      if (amount > 0) {
+        bills.push({ id: 'b_' + Date.now(), name, amount, dueDate, payments: [] });
+        saveJSON(K_BILLS, bills); renderCalendar(); renderBillsDropdown();
+        atlasSpeak(`Added ${name} for ${fmtMoney(amount)} due ${dueDate}.`);
         return;
       }
-
-      // ---------- HISTORY ----------
-      const tree = groupShiftsHierarchy();
-      if (current.view === 'years') {
-        modalTitle.textContent = 'History';
-        const years = Object.keys(tree).sort((a, b) => b - a);
-        if (years.length === 0) { modalBody.innerHTML = `<div class="empty">No shifts saved yet.</div>`; return; }
-        modalBody.innerHTML = `<div class="breadcrumb">Tap a shift to replay · Long-press a shift to delete</div>` + years.map(y => {
-          const yData = tree[y];
-          const months = Object.keys(yData.months || {}).map(Number).sort((a, b) => b - a);
-          const monthBlocks = months.map(m => {
-            const mData = yData.months[m];
-            const weeks = Object.keys(mData.weeks || {}).map(Number).sort((a, b) => b - a);
-            const weekBlocks = weeks.map(w => {
-              const wData = mData.weeks[w];
-              const days = Object.keys(wData.days || {}).sort((a, b) => b.localeCompare(a));
-              const dayBlocks = days.map(dayKey => {
-                const dData = wData.days[dayKey];
-                const shiftRows = dData.shifts.sort((a,b) => (b.timestamp||0) - (a.timestamp||0)).map(s => {
-                  const col = s.color || '#22c55e';
-                  const downTxt = s.downtimeMs ? ` · ${formatDuration(s.downtimeMs)} down` : '';
-                  return `<div class="shift-row" data-shift-id="${s.id}"><div class="shift-left"><span class="route-dot" style="background:${col};"></span><div><strong>${Number(s.miles).toFixed(2)} mi</strong> · $${Number(s.earnings||0).toFixed(2)} earned<div class="shift-meta">$${Number(s.fuelCost).toFixed(2)} fuel · $${Number(s.deduction||0).toFixed(2)} ded.${downTxt}</div></div></div><div style="color:${s.points && s.points.length > 1 ? col : '#8ea0b5'}; font-weight:600; font-size:11px;">${s.points && s.points.length > 1 ? 'Replay ›' : 'Manual'}</div></div>`;
-                }).join('');
-                return `<div class="acc-block day"><div class="acc-head"><div class="acc-head-left"><span class="acc-chevron">▸</span><div><div class="acc-title">${dayKey} (${dData.count} shift${dData.count === 1 ? '' : 's'})</div><div class="acc-sub">$${dData.earn.toFixed(2)} earned · ${dData.miles.toFixed(2)} mi</div></div></div></div><div class="acc-body"><div class="mini-stats"><div class="mini-pill"><span>Earnings</span><strong class="green-text">$${dData.earn.toFixed(2)}</strong></div><div class="mini-pill"><span>Miles</span><strong>${dData.miles.toFixed(2)}</strong></div><div class="mini-pill"><span>Deduct.</span><strong>$${dData.ded.toFixed(2)}</strong></div><div class="mini-pill"><span>Fuel</span><strong>$${dData.cost.toFixed(2)}</strong></div></div>${shiftRows}</div></div>`;
-              }).join('');
-              return `<div class="acc-block week"><div class="acc-head"><div class="acc-head-left"><span class="acc-chevron">▸</span><div><div class="acc-title">Week ${w} · ${getWeekRangeLabel(Number(y), m, w)}</div><div class="acc-sub">$${wData.earn.toFixed(2)} earned · ${wData.miles.toFixed(2)} mi · ${wData.count} shift${wData.count === 1 ? '' : 's'}</div></div></div></div><div class="acc-body"><div class="mini-stats"><div class="mini-pill"><span>Earnings</span><strong class="green-text">$${wData.earn.toFixed(2)}</strong></div><div class="mini-pill"><span>Miles</span><strong>${wData.miles.toFixed(2)}</strong></div><div class="mini-pill"><span>Deduct.</span><strong>$${wData.ded.toFixed(2)}</strong></div><div class="mini-pill"><span>Fuel</span><strong>$${wData.cost.toFixed(2)}</strong></div></div>${dayBlocks}</div></div>`;
-            }).join('');
-            return `<div class="acc-block month"><div class="acc-head"><div class="acc-head-left"><span class="acc-chevron">▸</span><div><div class="acc-title">${MONTH_NAMES[m]} ${y}</div><div class="acc-sub">$${mData.earn.toFixed(2)} earned · ${mData.miles.toFixed(2)} mi · ${mData.count} shift${mData.count === 1 ? '' : 's'}</div></div></div></div><div class="acc-body"><div class="mini-stats"><div class="mini-pill"><span>Earnings</span><strong class="green-text">$${mData.earn.toFixed(2)}</strong></div><div class="mini-pill"><span>Miles</span><strong>${mData.miles.toFixed(2)}</strong></div><div class="mini-pill"><span>Deduct.</span><strong>$${mData.ded.toFixed(2)}</strong></div><div class="mini-pill"><span>Fuel</span><strong>$${mData.cost.toFixed(2)}</strong></div></div>${weekBlocks}</div></div>`;
-          }).join('');
-          return `<div class="section-label">${y} — $${yData.earn.toFixed(2)} earned · ${yData.miles.toFixed(2)} mi</div>${monthBlocks}`;
-        }).join('');
-        wireAccordions(); wireShiftRowsWithLongPress();
-      }
     }
+    // Fallback
+    atlasSpeak(`I heard: "${q}". You can ask about your balance, weekly earnings, per-app totals, upcoming bills, add a bill, or open War Room or Intel.`);
+  }
 
-    renderControls(); updateLiveUI(); restoreActiveShiftIfAny();
-  </script>
+  function startAtlasListen() {
+    atlasDrawer.classList.add('open');
+    atlasBtn.classList.add('listening');
+    if (SpeechRec) {
+      rec = new SpeechRec();
+      rec.lang = 'en-US';
+      rec.interimResults = false;
+      rec.onresult = (e) => {
+        const text = e.results[0][0].transcript;
+        atlasOut.textContent = `You: ${text}`;
+        handleAtlasCommand(text);
+      };
+      rec.onend = () => atlasBtn.classList.remove('listening');
+      rec.onerror = () => atlasBtn.classList.remove('listening');
+      try { rec.start(); } catch {}
+    } else {
+      atlasOut.textContent = 'Voice recognition unavailable in this WebView. Type your command below.';
+    }
+  }
+  function stopAtlasListen() {
+    atlasBtn.classList.remove('listening');
+    if (rec) { try { rec.stop(); } catch {} }
+  }
+
+  atlasBtn.addEventListener('touchstart', (e) => { e.preventDefault(); startAtlasListen(); }, { passive: false });
+  atlasBtn.addEventListener('touchend', () => stopAtlasListen());
+  atlasBtn.addEventListener('mousedown', () => startAtlasListen());
+  atlasBtn.addEventListener('mouseup', () => stopAtlasListen());
+  atlasBtn.onclick = () => atlasDrawer.classList.toggle('open');
+  document.getElementById('atlasCloseBtn').onclick = () => atlasDrawer.classList.remove('open');
+  document.getElementById('atlasSendBtn').onclick = () => {
+    const inp = document.getElementById('atlasTextInput');
+    handleAtlasCommand(inp.value);
+    inp.value = '';
+  };
+  document.getElementById('openAtlasWarRoomBtn').onclick = () => {
+    if (settings.atlasUrl) window.open(`${settings.atlasUrl}#warroom`, '_blank');
+  };
+  document.getElementById('openAtlasIntelBtn').onclick = () => {
+    if (settings.atlasUrl) window.open(`${settings.atlasUrl}#intel`, '_blank');
+  };
+
+  // Init
+  syncSettingsInputs();
+  renderBillsDropdown();
+  renderCalendar();
+  renderHistory();
+})();
+</script>
 </body>
 </html>
