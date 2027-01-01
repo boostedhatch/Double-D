@@ -949,13 +949,32 @@
     }
 
     // ---------- Export / Backup ----------
-    function downloadFile(filename, content, mime) {
-      const blob = new Blob([content], { type: mime });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = filename;
-      document.body.appendChild(a); a.click();
-      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+        async function downloadFile(filename, content, mime) {
+      try {
+        const file = new File([content], filename, { type: mime });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: filename });
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: filename, text: content });
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+      try {
+        await navigator.clipboard.writeText(content);
+        alert('Backup copied to clipboard! Paste it into Samsung Notes to save.');
+        return;
+      } catch {}
+      prompt('Copy this backup text and save it in Samsung Notes:', content);
     }
+
     function exportCSV() {
       const shifts = loadShifts();
       const header = ['Date','Miles','FuelCost','Deduction','IRSRate','Earnings','NetProfit','ActiveMinutes','DowntimeMinutes','Color'];
