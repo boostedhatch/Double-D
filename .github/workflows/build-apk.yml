@@ -43,7 +43,7 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Enable immersive fullscreen mode
+      - name: Enable immersive fullscreen mode and native TTS
         run: |
           MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
           if [ -n "$MAIN_ACT" ]; then
@@ -52,16 +52,50 @@ jobs:
           $PKG
 
           import android.os.Bundle;
+          import android.speech.tts.TextToSpeech;
+          import android.webkit.JavascriptInterface;
           import androidx.core.view.WindowCompat;
           import androidx.core.view.WindowInsetsCompat;
           import androidx.core.view.WindowInsetsControllerCompat;
           import com.getcapacitor.BridgeActivity;
+          import java.util.Locale;
 
-          public class MainActivity extends BridgeActivity {
+          public class MainActivity extends BridgeActivity implements TextToSpeech.OnInitListener {
+              private TextToSpeech tts;
+              private boolean ttsReady = false;
+
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+                  tts = new TextToSpeech(this, this);
+                  if (getBridge() != null && getBridge().getWebView() != null) {
+                      getBridge().getWebView().addJavascriptInterface(new Object() {
+                          @JavascriptInterface
+                          public void speak(String text) {
+                              if (ttsReady && tts != null && text != null) {
+                                  tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "atlas_utt");
+                              }
+                          }
+                      }, "AndroidTTS");
+                  }
                   hideSystemBars();
+              }
+
+              @Override
+              public void onInit(int status) {
+                  if (status == TextToSpeech.SUCCESS) {
+                      tts.setLanguage(Locale.US);
+                      ttsReady = true;
+                  }
+              }
+
+              @Override
+              public void onDestroy() {
+                  if (tts != null) {
+                      tts.stop();
+                      tts.shutdown();
+                  }
+                  super.onDestroy();
               }
 
               @Override
