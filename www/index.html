@@ -228,6 +228,7 @@
     }
     .atlas-drawer.open { display: block; }
     .atlas-transcript { font-size: 13px; color: var(--text); margin: 6px 0; min-height: 20px; }
+    .atlas-log { font-size: 11px; color: #a78bfa; margin-top: 4px; min-height: 14px; }
   </style>
 </head>
 <body>
@@ -321,11 +322,11 @@
     <section id="view-settings" class="view view-scrollable">
       <div class="pad">
         <div class="card">
-          <h3 style="margin:0 0 6px;">Atlas Live Voice (Gemini API)</h3>
+          <h3 style="margin:0 0 6px;">Atlas Live Voice (Full Access)</h3>
           <label>Gemini API Key (saved locally on device)</label>
           <input id="setGeminiKey" type="password" placeholder="AIza..." />
           <div style="font-size:11px;color:var(--muted);margin-top:6px;">
-            Uses the exact same Gemini Live 24 kHz voice engine as Atlas (`models/gemini-live-1`).
+            Atlas has full read, write, and navigation access across Map, Calendar, Bills, History, and Settings.
           </div>
           <div class="btn-row" style="margin-top:10px;">
             <button id="saveGeminiKeyBtn" class="btn primary">Save Voice Key</button>
@@ -378,8 +379,9 @@
       <button id="atlasCloseBtn" class="btn small">✕</button>
     </div>
     <div id="atlasTranscript" class="atlas-transcript">Tap the A orb to start or stop Atlas Live Voice.</div>
+    <div id="atlasToolLog" class="atlas-log"></div>
     <div style="display:flex;gap:6px;margin-top:6px;">
-      <input id="atlasTextInput" type="text" placeholder="Or type a command (e.g. balance, bills)..." />
+      <input id="atlasTextInput" type="text" placeholder="Or type a command (e.g. open calendar, balance)..." />
       <button id="atlasSendBtn" class="btn small blue">Ask</button>
     </div>
   </div>
@@ -608,47 +610,38 @@
     document.getElementById('hudWait').textContent = fmtMMSS(waitLive);
   }
 
-  document.getElementById('startStopBtn').onclick = () => {
-    if (!activeShift) {
-      activeShift = {
-        id: 'sh_' + Date.now(), date: todayISO(),
-        startMs: Date.now(), miles: 0, coords: [],
-        waiting: false, waitStartMs: 0, waitSec: 0
-      };
-      if (activeLine) activeLine.setLatLngs([]);
-      document.getElementById('startStopBtn').textContent = 'End Shift';
-      document.getElementById('startStopBtn').className = 'btn danger';
-      document.getElementById('waitToggleBtn').disabled = false;
-      const pill = document.getElementById('shiftStatusPill');
-      pill.textContent = 'Active'; pill.className = 'status-pill';
-      shiftTimer = setInterval(updateHud, 1000);
-      if (navigator.geolocation) {
-        geoWatchId = navigator.geolocation.watchPosition(pos => {
-          const pt = [pos.coords.latitude, pos.coords.longitude];
-          const prev = activeShift.coords[activeShift.coords.length - 1];
-          if (prev) {
-            const d = haversineMiles(prev, pt);
-            if (d >= 0.01 && d < 2) activeShift.miles += d;
-          }
-          activeShift.coords.push(pt);
-          if (activeLine) activeLine.addLatLng(pt);
-          if (map) map.setView(pt, Math.max(map.getZoom(), 14));
-        }, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
-      }
-    } else {
-      clearInterval(shiftTimer);
-      if (geoWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(geoWatchId);
-      if (activeShift.waiting) {
-        activeShift.waitSec += (Date.now() - activeShift.waitStartMs) / 1000;
-        activeShift.waiting = false;
-      }
-      activeShift.durationSec = Math.floor((Date.now() - activeShift.startMs) / 1000);
-      openEndOfShiftModal(activeShift);
+  function startShiftAction() {
+    if (activeShift) return false;
+    activeShift = {
+      id: 'sh_' + Date.now(), date: todayISO(),
+      startMs: Date.now(), miles: 0, coords: [],
+      waiting: false, waitStartMs: 0, waitSec: 0
+    };
+    if (activeLine) activeLine.setLatLngs([]);
+    document.getElementById('startStopBtn').textContent = 'End Shift';
+    document.getElementById('startStopBtn').className = 'btn danger';
+    document.getElementById('waitToggleBtn').disabled = false;
+    const pill = document.getElementById('shiftStatusPill');
+    pill.textContent = 'Active'; pill.className = 'status-pill';
+    shiftTimer = setInterval(updateHud, 1000);
+    if (navigator.geolocation) {
+      geoWatchId = navigator.geolocation.watchPosition(pos => {
+        const pt = [pos.coords.latitude, pos.coords.longitude];
+        const prev = activeShift.coords[activeShift.coords.length - 1];
+        if (prev) {
+          const d = haversineMiles(prev, pt);
+          if (d >= 0.01 && d < 2) activeShift.miles += d;
+        }
+        activeShift.coords.push(pt);
+        if (activeLine) activeLine.addLatLng(pt);
+        if (map) map.setView(pt, Math.max(map.getZoom(), 14));
+      }, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
     }
-  };
+    return true;
+  }
 
-  document.getElementById('waitToggleBtn').onclick = () => {
-    if (!activeShift) return;
+  function toggleWaitAction() {
+    if (!activeShift) return null;
     const btn = document.getElementById('waitToggleBtn');
     if (!activeShift.waiting) {
       activeShift.waiting = true;
@@ -661,7 +654,25 @@
       btn.textContent = 'Waiting for Order';
       btn.className = 'btn warn';
     }
+    return activeShift.waiting;
+  }
+
+  document.getElementById('startStopBtn').onclick = () => {
+    if (!activeShift) {
+      startShiftAction();
+    } else {
+      clearInterval(shiftTimer);
+      if (geoWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(geoWatchId);
+      if (activeShift.waiting) {
+        activeShift.waitSec += (Date.now() - activeShift.waitStartMs) / 1000;
+        activeShift.waiting = false;
+      }
+      activeShift.durationSec = Math.floor((Date.now() - activeShift.startMs) / 1000);
+      openEndOfShiftModal(activeShift);
+    }
   };
+
+  document.getElementById('waitToggleBtn').onclick = toggleWaitAction;
 
   // ---------- End-of-Shift Allocation ----------
   let pendingShift = null;
@@ -1059,7 +1070,320 @@
   document.getElementById('topSettingsBtn').onclick = () => showView('settings');
   document.getElementById('openHistoryFromSettingsBtn').onclick = () => showView('history');
 
-  // ---------- ATLAS GEMINI LIVE VOICE ENGINE (Exact match from Atlas v39) ----------
+  // ---------- ATLAS GEMINI LIVE FULL-ACCESS TOOLS ----------
+  const ATLAS_TOOLS = [{
+    functionDeclarations: [
+      {
+        name: 'get_routeledger_snapshot',
+        description: 'Read ALL current RouteLedger data: balance, active shift, all shifts, per-app totals, all bills with paid/remaining/daily target, all calendar notes, and settings.',
+        parameters: { type: 'OBJECT', properties: {} }
+      },
+      {
+        name: 'switch_view',
+        description: 'Switch the visible tab/view inside RouteLedger or open/close the Bills dropdown.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            view: { type: 'STRING', description: 'One of: map, calendar, history, settings, bills_open, bills_close' },
+            calendarDate: { type: 'STRING', description: 'Optional YYYY-MM-DD date to select when switching to calendar' }
+          },
+          required: ['view']
+        }
+      },
+      {
+        name: 'add_bill',
+        description: 'Add a new bill to the RouteLedger Calendar.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            name: { type: 'STRING', description: 'Bill name (e.g. Car Note, Rent, Insurance)' },
+            amount: { type: 'NUMBER', description: 'Total bill amount in dollars' },
+            dueDate: { type: 'STRING', description: 'Due date in YYYY-MM-DD format' }
+          },
+          required: ['name', 'amount', 'dueDate']
+        }
+      },
+      {
+        name: 'record_bill_payment',
+        description: 'Record a payment toward an existing bill by bill ID or name.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            billIdOrName: { type: 'STRING', description: 'Bill ID or exact/partial name' },
+            amount: { type: 'NUMBER', description: 'Payment amount in dollars' },
+            date: { type: 'STRING', description: 'Optional YYYY-MM-DD date (defaults to today)' }
+          },
+          required: ['billIdOrName', 'amount']
+        }
+      },
+      {
+        name: 'delete_bill',
+        description: 'Delete a bill by its ID or name.',
+        parameters: {
+          type: 'OBJECT',
+          properties: { billIdOrName: { type: 'STRING', description: 'Bill ID or name to delete' } },
+          required: ['billIdOrName']
+        }
+      },
+      {
+        name: 'add_note',
+        description: 'Add a text note or event to a specific date on the Calendar.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            date: { type: 'STRING', description: 'YYYY-MM-DD date (defaults to today if omitted)' },
+            text: { type: 'STRING', description: 'Note or event text' }
+          },
+          required: ['text']
+        }
+      },
+      {
+        name: 'delete_note',
+        description: 'Delete a calendar note by its ID or matching text.',
+        parameters: {
+          type: 'OBJECT',
+          properties: { noteIdOrText: { type: 'STRING', description: 'Note ID or text snippet' } },
+          required: ['noteIdOrText']
+        }
+      },
+      {
+        name: 'add_manual_shift',
+        description: 'Log a completed shift manually into History.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            date: { type: 'STRING', description: 'YYYY-MM-DD date (defaults to today)' },
+            app: { type: 'STRING', description: 'DoorDash, Uber, Spark, Amazon Flex, or Other' },
+            earnings: { type: 'NUMBER', description: 'Gross earnings in dollars' },
+            miles: { type: 'NUMBER', description: 'Miles driven' },
+            durationMinutes: { type: 'NUMBER', description: 'Total shift length in minutes' },
+            waitMinutes: { type: 'NUMBER', description: 'Waiting for order time in minutes' }
+          },
+          required: ['earnings']
+        }
+      },
+      {
+        name: 'delete_shift',
+        description: 'Delete a saved shift from History by its ID.',
+        parameters: {
+          type: 'OBJECT',
+          properties: { shiftId: { type: 'STRING', description: 'Shift ID (e.g. sh_123...)' } },
+          required: ['shiftId']
+        }
+      },
+      {
+        name: 'start_shift',
+        description: 'Start a live shift on the Map tab.',
+        parameters: { type: 'OBJECT', properties: {} }
+      },
+      {
+        name: 'toggle_waiting_for_order',
+        description: 'Toggle the Waiting for Order timer during an active shift.',
+        parameters: { type: 'OBJECT', properties: {} }
+      },
+      {
+        name: 'update_settings',
+        description: 'Update RouteLedger fuel price, MPG, IRS mileage rate, or Atlas URL.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            fuelPrice: { type: 'NUMBER' },
+            mpg: { type: 'NUMBER' },
+            irsRate: { type: 'NUMBER' },
+            atlasUrl: { type: 'STRING' }
+          }
+        }
+      },
+      {
+        name: 'open_atlas_app',
+        description: 'Open the separate Atlas web app to a specific tab (warroom or intel).',
+        parameters: {
+          type: 'OBJECT',
+          properties: { tab: { type: 'STRING', description: 'warroom or intel' } }
+        }
+      }
+    ]
+  }];
+
+  function buildFullSnapshot() {
+    const t = todayISO();
+    const wsISO = weekStartISO(t);
+    const byApp = {};
+    let weekEarn = 0, weekMiles = 0;
+    shifts.forEach(s => {
+      const a = s.app || 'Other';
+      byApp[a] = (byApp[a] || 0) + Number(s.earnings || 0);
+      if (s.date >= wsISO) {
+        weekEarn += Number(s.earnings || 0);
+        weekMiles += Number(s.miles || 0);
+      }
+    });
+    return {
+      today: t,
+      currentBalance: Number(computeCurrentBalance().toFixed(2)),
+      weeklyEarnings: Number(weekEarn.toFixed(2)),
+      weeklyMiles: Number(weekMiles.toFixed(2)),
+      earningsByApp: byApp,
+      activeShift: activeShift ? {
+        started: new Date(activeShift.startMs).toISOString(),
+        miles: Number(activeShift.miles.toFixed(2)),
+        elapsedSec: Math.floor((Date.now() - activeShift.startMs) / 1000),
+        waiting: activeShift.waiting
+      } : null,
+      bills: bills.map(b => ({
+        id: b.id, name: b.name, dueDate: b.dueDate, amount: b.amount,
+        paidTotal: Number(billPaidTotal(b).toFixed(2)),
+        remaining: Number(billRemaining(b).toFixed(2)),
+        dailyTargetToday: Number(billDailyTarget(b).toFixed(2)),
+        statusColor: billStatusColor(b),
+        queued: isQueuedLaterSameName(b)
+      })),
+      notes: notes,
+      shifts: shifts.slice(0, 50).map(s => ({
+        id: s.id, date: s.date, app: s.app, earnings: s.earnings,
+        miles: Number((s.miles || 0).toFixed(2)),
+        durationSec: s.durationSec || 0, waitSec: Math.round(s.waitSec || 0),
+        fuelCost: Number((s.fuelCost || 0).toFixed(2)),
+        irsDed: Number((s.irsDed || 0).toFixed(2))
+      })),
+      settings
+    };
+  }
+
+  function findBill(q) {
+    const low = String(q || '').trim().toLowerCase();
+    return bills.find(b => b.id === q) || bills.find(b => b.name.toLowerCase() === low) || bills.find(b => b.name.toLowerCase().includes(low));
+  }
+
+  function executeAtlasTool(name, args = {}) {
+    const logEl = document.getElementById('atlasToolLog');
+    if (logEl) logEl.textContent = `Running: ${name}`;
+    try {
+      if (name === 'get_routeledger_snapshot') {
+        return buildFullSnapshot();
+      }
+      if (name === 'switch_view') {
+        const v = String(args.view || '').toLowerCase();
+        if (v === 'bills_open') { renderBillsDropdown(); document.getElementById('billsDropdown').classList.add('open'); return { ok: true, action: 'opened bills dropdown' }; }
+        if (v === 'bills_close') { document.getElementById('billsDropdown').classList.remove('open'); return { ok: true, action: 'closed bills dropdown' }; }
+        if (['map', 'calendar', 'history', 'settings'].includes(v)) {
+          if (v === 'calendar' && args.calendarDate) {
+            selectedDate = args.calendarDate;
+            const d = parseISO(selectedDate);
+            calYear = d.getFullYear(); calMonth = d.getMonth();
+          }
+          showView(v);
+          return { ok: true, view: v, selectedDate };
+        }
+        return { ok: false, error: 'Unknown view' };
+      }
+      if (name === 'add_bill') {
+        const bName = String(args.name || '').trim();
+        const amt = Number(args.amount || 0);
+        const due = args.dueDate || todayISO();
+        if (!bName || amt <= 0) return { ok: false, error: 'Invalid bill name or amount' };
+        const b = { id: 'b_' + Date.now(), name: bName, amount: amt, dueDate: due, payments: [] };
+        bills.push(b);
+        if (!savedBillNames.includes(bName)) { savedBillNames.push(bName); saveJSON(K_NAMES, savedBillNames); }
+        saveJSON(K_BILLS, bills);
+        renderCalendar(); renderBillsDropdown(); renderHistory();
+        return { ok: true, added: b };
+      }
+      if (name === 'record_bill_payment') {
+        const b = findBill(args.billIdOrName);
+        const amt = Number(args.amount || 0);
+        if (!b) return { ok: false, error: 'Bill not found' };
+        if (amt <= 0) return { ok: false, error: 'Amount must be positive' };
+        b.payments = b.payments || [];
+        b.payments.push({ date: args.date || todayISO(), amount: amt });
+        saveJSON(K_BILLS, bills);
+        renderCalendar(); renderBillsDropdown(); renderHistory();
+        return { ok: true, bill: b.name, paidTotal: billPaidTotal(b), remaining: billRemaining(b) };
+      }
+      if (name === 'delete_bill') {
+        const b = findBill(args.billIdOrName);
+        if (!b) return { ok: false, error: 'Bill not found' };
+        bills = bills.filter(x => x.id !== b.id);
+        saveJSON(K_BILLS, bills);
+        renderCalendar(); renderBillsDropdown(); renderHistory();
+        return { ok: true, deleted: b.name };
+      }
+      if (name === 'add_note') {
+        const text = String(args.text || '').trim();
+        if (!text) return { ok: false, error: 'Empty note text' };
+        const n = { id: 'n_' + Date.now(), date: args.date || todayISO(), text };
+        notes.push(n);
+        saveJSON(K_NOTES, notes);
+        renderCalendar();
+        return { ok: true, added: n };
+      }
+      if (name === 'delete_note') {
+        const q = String(args.noteIdOrText || '').trim().toLowerCase();
+        const n = notes.find(x => x.id.toLowerCase() === q) || notes.find(x => x.text.toLowerCase().includes(q));
+        if (!n) return { ok: false, error: 'Note not found' };
+        notes = notes.filter(x => x.id !== n.id);
+        saveJSON(K_NOTES, notes);
+        renderCalendar();
+        return { ok: true, deleted: n.text };
+      }
+      if (name === 'add_manual_shift') {
+        const miles = Number(args.miles || 0);
+        const earnings = Number(args.earnings || 0);
+        const fuelCost = (miles / (settings.mpg || 30)) * (settings.fuelPrice || 3.15);
+        const irsDed = miles * (settings.irsRate || 0.76);
+        const sh = {
+          id: 'sh_' + Date.now(),
+          date: args.date || todayISO(),
+          app: args.app || 'Other',
+          earnings, miles,
+          durationSec: Math.round(Number(args.durationMinutes || 0) * 60),
+          waitSec: Math.round(Number(args.waitMinutes || 0) * 60),
+          fuelCost, irsDed, allocations: []
+        };
+        shifts.unshift(sh);
+        saveJSON(K_SHIFTS, shifts);
+        renderHistory();
+        return { ok: true, added: sh };
+      }
+      if (name === 'delete_shift') {
+        const before = shifts.length;
+        shifts = shifts.filter(s => s.id !== args.shiftId);
+        if (shifts.length === before) return { ok: false, error: 'Shift ID not found' };
+        saveJSON(K_SHIFTS, shifts);
+        renderHistory();
+        return { ok: true, deleted: args.shiftId };
+      }
+      if (name === 'start_shift') {
+        showView('map');
+        const started = startShiftAction();
+        return { ok: true, started, message: started ? 'Shift started.' : 'A shift is already running.' };
+      }
+      if (name === 'toggle_waiting_for_order') {
+        const state = toggleWaitAction();
+        if (state === null) return { ok: false, error: 'No active shift running.' };
+        return { ok: true, waitingForOrder: state };
+      }
+      if (name === 'update_settings') {
+        if (args.fuelPrice !== undefined) settings.fuelPrice = Number(args.fuelPrice);
+        if (args.mpg !== undefined) settings.mpg = Number(args.mpg);
+        if (args.irsRate !== undefined) settings.irsRate = Number(args.irsRate);
+        if (args.atlasUrl !== undefined) settings.atlasUrl = String(args.atlasUrl).trim();
+        saveJSON(K_SETTINGS, settings);
+        syncSettingsInputs();
+        return { ok: true, settings };
+      }
+      if (name === 'open_atlas_app') {
+        const tab = args.tab === 'intel' ? '#intel' : '#warroom';
+        if (settings.atlasUrl) window.open(`${settings.atlasUrl}${tab}`, '_blank');
+        return { ok: true, opened: `${settings.atlasUrl}${tab}` };
+      }
+      return { ok: false, error: 'Unknown tool: ' + name };
+    } catch (err) {
+      return { ok: false, error: String(err) };
+    }
+  }
+
+  // ---------- ATLAS GEMINI LIVE VOICE ENGINE ----------
   const atlasBtn = document.getElementById('atlasOrbBtn');
   const atlasDrawer = document.getElementById('atlasDrawer');
   const atlasOut = document.getElementById('atlasTranscript');
@@ -1104,14 +1428,6 @@
     activeSources.push(src);
   }
 
-  function buildRouteLedgerContext() {
-    const wsISO = weekStartISO(todayISO());
-    const weekEarn = shifts.filter(s => s.date >= wsISO).reduce((s,x)=>s+Number(x.earnings||0),0);
-    const up = bills.filter(b => b.dueDate >= todayISO() && billRemaining(b) > 0.009).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,5)
-      .map(b => `${b.name}: ${fmtMoney(billRemaining(b))} left, due ${b.dueDate}`).join('; ');
-    return `You are Atlas inside RouteLedger. Current balance: ${fmtMoney(computeCurrentBalance())}. Weekly earnings: ${fmtMoney(weekEarn)}. Upcoming bills: ${up || 'none'}. Be concise and conversational.`;
-  }
-
   async function startLiveSession() {
     const apiKey = (localStorage.getItem(K_GEMINI_KEY) || '').trim();
     atlasDrawer.classList.add('open');
@@ -1121,6 +1437,7 @@
       return;
     }
     atlasOut.textContent = 'Connecting Atlas Live Voice...';
+    document.getElementById('atlasToolLog').textContent = '';
     outputCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
     await outputCtx.resume();
     nextPlayTime = outputCtx.currentTime;
@@ -1133,7 +1450,12 @@
         setup: {
           model: 'models/gemini-live-1',
           generationConfig: { responseModalities: ['AUDIO'] },
-          systemInstruction: { parts: [{ text: buildRouteLedgerContext() }] }
+          tools: ATLAS_TOOLS,
+          systemInstruction: {
+            parts: [{
+              text: `You are Atlas running directly inside RouteLedger with FULL read, write, and navigation access across every tab (Map & Shift, Calendar, Bills, History, Settings). Today is ${todayISO()}. Always use your tool functions to inspect real data (get_routeledger_snapshot) before answering questions about balance, bills, shifts, or totals, and use switch_view, add_bill, record_bill_payment, delete_bill, add_note, delete_note, add_manual_shift, delete_shift, start_shift, toggle_waiting_for_order, and update_settings whenever the user asks you to act. Keep spoken answers concise and natural.`
+            }]
+          }
         }
       }));
       try {
@@ -1154,7 +1476,7 @@
             }));
           }
         };
-        atlasOut.textContent = 'Atlas Live — Listening (tap A to stop)';
+        atlasOut.textContent = 'Atlas Live — Full Access Listening (tap A to stop)';
       } catch (_) {
         atlasOut.textContent = 'Mic permission denied. Allow Microphone in Android Settings.';
         endLiveSession();
@@ -1163,6 +1485,19 @@
     ws.onmessage = async (event) => {
       let data;
       try { data = JSON.parse(event.data instanceof Blob ? await event.data.text() : event.data); } catch (_) { return; }
+
+      // Handle Gemini Live Tool Calls
+      if (data.toolCall?.functionCalls) {
+        const responses = data.toolCall.functionCalls.map(fc => ({
+          id: fc.id,
+          name: fc.name,
+          response: { result: executeAtlasTool(fc.name, fc.args || {}) }
+        }));
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+        }
+      }
+
       if (data.serverContent?.interrupted) clearOutputAudio();
       if (data.serverContent?.modelTurn?.parts) {
         for (const p of data.serverContent.modelTurn.parts) {
@@ -1188,17 +1523,22 @@
     const q = (raw || '').trim();
     const low = q.toLowerCase();
     if (!q) return;
+    if (low.includes('calendar')) { showView('calendar'); atlasOut.textContent = 'Opened Calendar.'; return; }
+    if (low.includes('history')) { showView('history'); atlasOut.textContent = 'Opened History.'; return; }
+    if (low.includes('setting')) { showView('settings'); atlasOut.textContent = 'Opened Settings.'; return; }
+    if (low.includes('map')) { showView('map'); atlasOut.textContent = 'Opened Map & Shift.'; return; }
     if (low.includes('balance')) { atlasOut.textContent = `Balance: ${fmtMoney(computeCurrentBalance())}`; return; }
     if (low.includes('week')) {
       const total = shifts.filter(s => s.date >= weekStartISO(todayISO())).reduce((s,x)=>s+Number(x.earnings||0),0);
       atlasOut.textContent = `This week: ${fmtMoney(total)}`; return;
     }
     if (low.includes('bill')) {
+      renderBillsDropdown(); document.getElementById('billsDropdown').classList.add('open');
       const up = bills.filter(b => b.dueDate >= todayISO() && billRemaining(b) > 0.009).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,3);
       atlasOut.textContent = up.length ? up.map(b => `${b.name}: ${fmtMoney(billRemaining(b))} (${b.dueDate})`).join(' · ') : 'No unpaid upcoming bills.';
       return;
     }
-    atlasOut.textContent = 'Tap the A orb to talk live with Atlas.';
+    atlasOut.textContent = 'Tap the A orb to talk live with Atlas (full access).';
   }
 
   atlasBtn.addEventListener('click', () => isSessionActive ? endLiveSession() : startLiveSession());
