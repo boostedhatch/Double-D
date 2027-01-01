@@ -239,7 +239,7 @@
       <span id="shiftStatusPill" class="status-pill idle">Idle</span>
     </div>
     <div class="top-actions">
-      <button id="atlasOrbBtn" class="atlas-orb" title="Press and Hold for Atlas">A</button>
+      <button id="atlasOrbBtn" class="atlas-orb" title="Tap to start/stop Atlas Live Voice">A</button>
       <button id="billsDropdownBtn" class="icon-btn">Bills ▾</button>
       <button id="topSettingsBtn" class="icon-btn">⚙</button>
     </div>
@@ -321,6 +321,18 @@
     <section id="view-settings" class="view view-scrollable">
       <div class="pad">
         <div class="card">
+          <h3 style="margin:0 0 6px;">Atlas Live Voice (Gemini API)</h3>
+          <label>Gemini API Key (saved locally on device)</label>
+          <input id="setGeminiKey" type="password" placeholder="AIza..." />
+          <div style="font-size:11px;color:var(--muted);margin-top:6px;">
+            Uses the exact same Gemini Live 24 kHz voice engine as Atlas (`models/gemini-live-1`).
+          </div>
+          <div class="btn-row" style="margin-top:10px;">
+            <button id="saveGeminiKeyBtn" class="btn primary">Save Voice Key</button>
+          </div>
+        </div>
+
+        <div class="card">
           <h3 style="margin:0 0 6px;">Vehicle & Tax Rates</h3>
           <label>Fuel Price ($ / gallon)</label>
           <input id="setFuelPrice" type="number" step="0.01" />
@@ -362,12 +374,12 @@
   <!-- Atlas Voice Drawer -->
   <div id="atlasDrawer" class="atlas-drawer">
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong style="color:#c4b5fd;">Atlas Assistant</strong>
+      <strong style="color:#c4b5fd;">Atlas Live Voice</strong>
       <button id="atlasCloseBtn" class="btn small">✕</button>
     </div>
-    <div id="atlasTranscript" class="atlas-transcript">Hold the Atlas orb to talk, or type a command below.</div>
+    <div id="atlasTranscript" class="atlas-transcript">Tap the A orb to start or stop Atlas Live Voice.</div>
     <div style="display:flex;gap:6px;margin-top:6px;">
-      <input id="atlasTextInput" type="text" placeholder="e.g. How much have I made this week?" />
+      <input id="atlasTextInput" type="text" placeholder="Or type a command (e.g. balance, bills)..." />
       <button id="atlasSendBtn" class="btn small blue">Ask</button>
     </div>
   </div>
@@ -441,6 +453,7 @@
   const K_NOTES = 'routeledger_notes_v1';
   const K_NAMES = 'routeledger_bill_names_v1';
   const K_SETTINGS = 'routeledger_settings_v1';
+  const K_GEMINI_KEY = 'gemini_api_key';
 
   const loadJSON = (k, fb) => {
     try { return JSON.parse(localStorage.getItem(k)) ?? fb; } catch { return fb; }
@@ -554,7 +567,7 @@
     prompt('Copy this backup text and save it in Samsung Notes:', content);
   }
 
-  // ---------- Map (Free OpenStreetMap + CSS Dark Filter) & Shift Tracking ----------
+  // ---------- Map (OpenStreetMap + Dark Filter) & Shift Tracking ----------
   let map = null;
   let activeLine = null;
   let activeShift = null;
@@ -562,13 +575,7 @@
   let geoWatchId = null;
 
   function initMap() {
-    if (typeof L === 'undefined') {
-      document.getElementById('map').innerHTML = `
-        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:20px;color:var(--muted);text-align:center;">
-          <p>Map loading... Check connection or GPS.</p>
-        </div>`;
-      return;
-    }
+    if (typeof L === 'undefined') return;
     try {
       map = L.map('map', { zoomControl: false }).setView([33.0185, -80.1756], 12);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -576,9 +583,7 @@
       }).addTo(map);
       activeLine = L.polyline([], { color: '#22c55e', weight: 4 }).addTo(map);
       setTimeout(() => { map.invalidateSize(); }, 300);
-    } catch (e) {
-      console.error('Leaflet initialization error:', e);
-    }
+    } catch (e) { console.error('Leaflet init error:', e); }
   }
 
   function haversineMiles(p1, p2) {
@@ -742,10 +747,7 @@
     });
     const fuelCost = (pendingShift.miles / (settings.mpg || 30)) * (settings.fuelPrice || 3.15);
     const irsDed = pendingShift.miles * (settings.irsRate || 0.76);
-    shifts.unshift({
-      ...pendingShift,
-      earnings: gross, app, fuelCost, irsDed, allocations: allocs
-    });
+    shifts.unshift({ ...pendingShift, earnings: gross, app, fuelCost, irsDed, allocations: allocs });
     saveJSON(K_SHIFTS, shifts);
     saveJSON(K_BILLS, bills);
     resetShiftUI();
@@ -758,9 +760,7 @@
   function renderBillsDropdown() {
     const dd = document.getElementById('billsDropdown');
     const mk = monthKey(todayISO());
-    const list = bills
-      .filter(b => monthKey(b.dueDate) === mk)
-      .sort((a,b) => a.dueDate.localeCompare(b.dueDate));
+    const list = bills.filter(b => monthKey(b.dueDate) === mk).sort((a,b) => a.dueDate.localeCompare(b.dueDate));
     if (!list.length) {
       dd.innerHTML = `<div style="color:var(--muted);font-size:13px;">No bills for this month yet. Add bills in the Calendar tab.</div>`;
       return;
@@ -797,12 +797,10 @@
 
   function renderCalendar() {
     const titleDate = new Date(calYear, calMonth, 1);
-    document.getElementById('calMonthTitle').textContent =
-      titleDate.toLocaleString('default', { month: 'long', year: 'numeric' });
+    document.getElementById('calMonthTitle').textContent = titleDate.toLocaleString('default', { month: 'long', year: 'numeric' });
     const grid = document.getElementById('calGrid');
     const dows = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat','Week'];
     let html = dows.map(d => `<div class="cal-dow">${d}</div>`).join('');
-
     const first = new Date(calYear, calMonth, 1);
     const start = new Date(first);
     start.setDate(first.getDate() - first.getDay());
@@ -866,16 +864,10 @@
     `;
     document.getElementById('addEntryBtn').onclick = () => openDayModal(selectedDate);
     p.querySelectorAll('[data-del-bill]').forEach(btn => {
-      btn.onclick = () => {
-        bills = bills.filter(x => x.id !== btn.getAttribute('data-del-bill'));
-        saveJSON(K_BILLS, bills); renderCalendar(); renderBillsDropdown(); renderHistory();
-      };
+      btn.onclick = () => { bills = bills.filter(x => x.id !== btn.getAttribute('data-del-bill')); saveJSON(K_BILLS, bills); renderCalendar(); renderBillsDropdown(); renderHistory(); };
     });
     p.querySelectorAll('[data-del-note]').forEach(btn => {
-      btn.onclick = () => {
-        notes = notes.filter(x => x.id !== btn.getAttribute('data-del-note'));
-        saveJSON(K_NOTES, notes); renderCalendar();
-      };
+      btn.onclick = () => { notes = notes.filter(x => x.id !== btn.getAttribute('data-del-note')); saveJSON(K_NOTES, notes); renderCalendar(); };
     });
   }
 
@@ -886,9 +878,7 @@
     document.getElementById('dmNoteText').value = '';
     const chips = document.getElementById('dmNameChips');
     chips.innerHTML = savedBillNames.map(n => `<span class="chip" data-chip="${n}">${n}</span>`).join('');
-    chips.querySelectorAll('.chip').forEach(ch => {
-      ch.onclick = () => document.getElementById('dmBillName').value = ch.getAttribute('data-chip');
-    });
+    chips.querySelectorAll('.chip').forEach(ch => { ch.onclick = () => document.getElementById('dmBillName').value = ch.getAttribute('data-chip'); });
     document.getElementById('dayModal').classList.add('open');
   }
 
@@ -905,9 +895,7 @@
       const amount = Number(document.getElementById('dmBillAmount').value || 0);
       if (!name || amount <= 0) return;
       bills.push({ id: 'b_' + Date.now(), name, amount, dueDate: selectedDate, payments: [] });
-      if (!savedBillNames.includes(name)) {
-        savedBillNames.push(name); saveJSON(K_NAMES, savedBillNames);
-      }
+      if (!savedBillNames.includes(name)) { savedBillNames.push(name); saveJSON(K_NAMES, savedBillNames); }
       saveJSON(K_BILLS, bills);
     } else {
       const text = document.getElementById('dmNoteText').value.trim();
@@ -921,12 +909,7 @@
 
   document.getElementById('calPrevBtn').onclick = () => { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); };
   document.getElementById('calNextBtn').onclick = () => { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendar(); };
-
-  // Save & Upload Calendar JSON
-  document.getElementById('saveCalBtn').onclick = () => {
-    const payload = JSON.stringify({ exportedAt: new Date().toISOString(), bills, notes, savedBillNames }, null, 2);
-    downloadFile(`routeledger-calendar-${todayISO()}.json`, payload, 'application/json');
-  };
+  document.getElementById('saveCalBtn').onclick = () => downloadFile(`routeledger-calendar-${todayISO()}.json`, JSON.stringify({ exportedAt: new Date().toISOString(), bills, notes, savedBillNames }, null, 2), 'application/json');
   document.getElementById('uploadCalBtn').onclick = () => document.getElementById('uploadCalInput').click();
   document.getElementById('uploadCalInput').onchange = (e) => {
     const file = e.target.files[0]; if (!file) return;
@@ -965,10 +948,7 @@
     });
     const keys = Object.keys(groups).sort((a,b) => b.localeCompare(a));
     const el = document.getElementById('historyList');
-    if (!keys.length) {
-      el.innerHTML = `<div class="card" style="color:var(--muted);">No shifts saved yet.</div>`;
-      return;
-    }
+    if (!keys.length) { el.innerHTML = `<div class="card" style="color:var(--muted);">No shifts saved yet.</div>`; return; }
     el.innerHTML = keys.map(k => {
       const list = groups[k];
       const earn = list.reduce((s,x)=>s+Number(x.earnings||0),0);
@@ -990,16 +970,13 @@
                 <span>${sh.date} • ${sh.app || 'Shift'}</span>
                 <span style="color:var(--green);">${fmtMoney(sh.earnings)}</span>
               </div>
-              <div class="shift-item-sub">
-                ${sh.miles.toFixed(2)} mi • Time ${fmtDur(sh.durationSec||0)} • Wait ${fmtMMSS(sh.waitSec||0)}
-              </div>
+              <div class="shift-item-sub">${sh.miles.toFixed(2)} mi • Time ${fmtDur(sh.durationSec||0)} • Wait ${fmtMMSS(sh.waitSec||0)}</div>
             </div>
           `).join('')}
         </div>
       `;
     }).join('');
 
-    // Long-press to delete shift
     el.querySelectorAll('.shift-item').forEach(row => {
       let pressTimer = null;
       const startPress = () => {
@@ -1007,8 +984,7 @@
           const id = row.getAttribute('data-shift-id');
           if (confirm('Delete this shift permanently?')) {
             shifts = shifts.filter(s => s.id !== id);
-            saveJSON(K_SHIFTS, shifts);
-            renderHistory();
+            saveJSON(K_SHIFTS, shifts); renderHistory();
           }
         }, 650);
       };
@@ -1024,11 +1000,16 @@
 
   // ---------- Settings & Backups ----------
   function syncSettingsInputs() {
+    document.getElementById('setGeminiKey').value = localStorage.getItem(K_GEMINI_KEY) || '';
     document.getElementById('setFuelPrice').value = settings.fuelPrice;
     document.getElementById('setMpg').value = settings.mpg;
     document.getElementById('setIrsRate').value = settings.irsRate;
     document.getElementById('setAtlasUrl').value = settings.atlasUrl || '';
   }
+  document.getElementById('saveGeminiKeyBtn').onclick = () => {
+    localStorage.setItem(K_GEMINI_KEY, document.getElementById('setGeminiKey').value.trim());
+    alert('Atlas Gemini Live voice key saved!');
+  };
   document.getElementById('saveSettingsBtn').onclick = () => {
     settings.fuelPrice = Number(document.getElementById('setFuelPrice').value || 3.15);
     settings.mpg = Number(document.getElementById('setMpg').value || 30);
@@ -1037,10 +1018,7 @@
     saveJSON(K_SETTINGS, settings);
     alert('Settings saved!');
   };
-  document.getElementById('backupJsonBtn').onclick = () => {
-    const payload = JSON.stringify({ exportedAt: new Date().toISOString(), shifts, bills, notes, savedBillNames, settings }, null, 2);
-    downloadFile(`routeledger-backup-${todayISO()}.json`, payload, 'application/json');
-  };
+  document.getElementById('backupJsonBtn').onclick = () => downloadFile(`routeledger-backup-${todayISO()}.json`, JSON.stringify({ exportedAt: new Date().toISOString(), shifts, bills, notes, savedBillNames, settings }, null, 2), 'application/json');
   document.getElementById('restoreJsonBtn').onclick = () => document.getElementById('restoreJsonInput').click();
   document.getElementById('restoreJsonInput').onchange = (e) => {
     const file = e.target.files[0]; if (!file) return;
@@ -1053,8 +1031,7 @@
         if (Array.isArray(d.notes)) notes = d.notes;
         if (Array.isArray(d.savedBillNames)) savedBillNames = d.savedBillNames;
         if (d.settings) settings = { ...settings, ...d.settings };
-        saveJSON(K_SHIFTS, shifts); saveJSON(K_BILLS, bills); saveJSON(K_NOTES, notes);
-        saveJSON(K_NAMES, savedBillNames); saveJSON(K_SETTINGS, settings);
+        saveJSON(K_SHIFTS, shifts); saveJSON(K_BILLS, bills); saveJSON(K_NOTES, notes); saveJSON(K_NAMES, savedBillNames); saveJSON(K_SETTINGS, settings);
         syncSettingsInputs(); renderCalendar(); renderBillsDropdown(); renderHistory();
         alert('Backup restored!');
       } catch { alert('Invalid backup JSON file.'); }
@@ -1073,13 +1050,7 @@
     document.getElementById(`view-${name}`).classList.add('active');
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-view') === name));
     document.getElementById('billsDropdown').classList.remove('open');
-    if (name === 'map') {
-      if (map) {
-        setTimeout(() => { map.invalidateSize(); }, 150);
-      } else {
-        initMap();
-      }
-    }
+    if (name === 'map') { if (map) setTimeout(() => map.invalidateSize(), 150); else initMap(); }
     if (name === 'calendar') renderCalendar();
     if (name === 'history') renderHistory();
     if (name === 'settings') syncSettingsInputs();
@@ -1088,176 +1059,157 @@
   document.getElementById('topSettingsBtn').onclick = () => showView('settings');
   document.getElementById('openHistoryFromSettingsBtn').onclick = () => showView('history');
 
-  // ---------- Atlas Assistant (Capacitor Native Bridge + Native AndroidTTS) ----------
+  // ---------- ATLAS GEMINI LIVE VOICE ENGINE (Exact match from Atlas v39) ----------
   const atlasBtn = document.getElementById('atlasOrbBtn');
   const atlasDrawer = document.getElementById('atlasDrawer');
   const atlasOut = document.getElementById('atlasTranscript');
-  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let rec = null;
 
-  function atlasSpeak(text) {
-    atlasOut.textContent = text;
-    if (window.AndroidTTS && typeof window.AndroidTTS.speak === 'function') {
-      window.AndroidTTS.speak(text);
-      return;
+  let ws = null, micStream = null, inputCtx = null, processor = null, outputCtx = null;
+  let nextPlayTime = 0, activeSources = [], isSessionActive = false;
+
+  function clearOutputAudio() {
+    activeSources.forEach(s => { try { s.stop(); } catch (_) {} });
+    activeSources = [];
+    if (outputCtx) nextPlayTime = outputCtx.currentTime;
+  }
+  function ab2b64(buf) {
+    const b = new Uint8Array(buf); let s = '';
+    for (let i = 0; i < b.byteLength; i++) s += String.fromCharCode(b[i]);
+    return btoa(s);
+  }
+  function b642i16(b64) {
+    const bin = atob(b64), b = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    return new Int16Array(b.buffer);
+  }
+  function f32to16k(f32, sr) {
+    const r = sr / 16000, len = Math.round(f32.length / r), res = new Int16Array(len);
+    for (let i = 0; i < len; i++) {
+      const s = Math.max(-1, Math.min(1, f32[Math.floor(i * r)] || 0));
+      res[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
     }
-    if (!('speechSynthesis' in window)) return;
-
-    const speakNow = () => {
-      const u = new SpeechSynthesisUtterance(text);
-      const voices = window.speechSynthesis.getVoices();
-      const enVoice = voices.find(v => /en-US/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
-      if (enVoice) u.voice = enVoice;
-      u.lang = 'en-US';
-      u.volume = 1;
-      u.onerror = (e) => {
-        atlasOut.textContent = `${text} (TTS: ${e.error || 'muted/unavailable'})`;
-      };
-      window.speechSynthesis.speak(u);
-    };
-
-    if (window.speechSynthesis.getVoices().length === 0) {
-      window.speechSynthesis.addEventListener('voiceschanged', speakNow, { once: true });
-      setTimeout(speakNow, 250);
-    } else {
-      speakNow();
-    }
+    return res.buffer;
+  }
+  function playPCM24k(b64) {
+    if (!outputCtx) outputCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+    if (outputCtx.state === 'suspended') outputCtx.resume();
+    const i16 = b642i16(b64), f32 = new Float32Array(i16.length);
+    for (let i = 0; i < i16.length; i++) f32[i] = i16[i] / 32768;
+    const buf = outputCtx.createBuffer(1, f32.length, 24000);
+    buf.getChannelData(0).set(f32);
+    const src = outputCtx.createBufferSource();
+    src.buffer = buf; src.connect(outputCtx.destination);
+    const startAt = Math.max(outputCtx.currentTime, nextPlayTime);
+    src.start(startAt); nextPlayTime = startAt + buf.duration;
+    activeSources.push(src);
   }
 
-  function handleAtlasCommand(raw) {
+  function buildRouteLedgerContext() {
+    const wsISO = weekStartISO(todayISO());
+    const weekEarn = shifts.filter(s => s.date >= wsISO).reduce((s,x)=>s+Number(x.earnings||0),0);
+    const up = bills.filter(b => b.dueDate >= todayISO() && billRemaining(b) > 0.009).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,5)
+      .map(b => `${b.name}: ${fmtMoney(billRemaining(b))} left, due ${b.dueDate}`).join('; ');
+    return `You are Atlas inside RouteLedger. Current balance: ${fmtMoney(computeCurrentBalance())}. Weekly earnings: ${fmtMoney(weekEarn)}. Upcoming bills: ${up || 'none'}. Be concise and conversational.`;
+  }
+
+  async function startLiveSession() {
+    const apiKey = (localStorage.getItem(K_GEMINI_KEY) || '').trim();
+    atlasDrawer.classList.add('open');
+    if (!apiKey) {
+      atlasOut.textContent = 'Add your Gemini API Key in Settings › Atlas Live Voice first.';
+      showView('settings');
+      return;
+    }
+    atlasOut.textContent = 'Connecting Atlas Live Voice...';
+    outputCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+    await outputCtx.resume();
+    nextPlayTime = outputCtx.currentTime;
+
+    ws = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`);
+    ws.onopen = async () => {
+      isSessionActive = true;
+      atlasBtn.classList.add('listening');
+      ws.send(JSON.stringify({
+        setup: {
+          model: 'models/gemini-live-1',
+          generationConfig: { responseModalities: ['AUDIO'] },
+          systemInstruction: { parts: [{ text: buildRouteLedgerContext() }] }
+        }
+      }));
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        inputCtx = new (window.AudioContext || window.webkitAudioContext)();
+        processor = inputCtx.createScriptProcessor(4096, 1, 1);
+        inputCtx.createMediaStreamSource(micStream).connect(processor);
+        processor.connect(inputCtx.destination);
+        processor.onaudioprocess = (e) => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({
+              realtimeInput: {
+                audio: {
+                  data: ab2b64(f32to16k(e.inputBuffer.getChannelData(0), inputCtx.sampleRate)),
+                  mimeType: 'audio/pcm;rate=16000'
+                }
+              }
+            }));
+          }
+        };
+        atlasOut.textContent = 'Atlas Live — Listening (tap A to stop)';
+      } catch (_) {
+        atlasOut.textContent = 'Mic permission denied. Allow Microphone in Android Settings.';
+        endLiveSession();
+      }
+    };
+    ws.onmessage = async (event) => {
+      let data;
+      try { data = JSON.parse(event.data instanceof Blob ? await event.data.text() : event.data); } catch (_) { return; }
+      if (data.serverContent?.interrupted) clearOutputAudio();
+      if (data.serverContent?.modelTurn?.parts) {
+        for (const p of data.serverContent.modelTurn.parts) {
+          if (p.inlineData?.data) playPCM24k(p.inlineData.data);
+        }
+      }
+    };
+    ws.onerror = () => { atlasOut.textContent = 'Atlas Live connection error. Check API key & network.'; endLiveSession(); };
+    ws.onclose = () => endLiveSession();
+  }
+
+  function endLiveSession() {
+    isSessionActive = false;
+    clearOutputAudio();
+    if (processor) { processor.disconnect(); processor = null; }
+    if (inputCtx) { inputCtx.close(); inputCtx = null; }
+    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+    atlasBtn.classList.remove('listening');
+  }
+
+  function handleAtlasText(raw) {
     const q = (raw || '').trim();
     const low = q.toLowerCase();
     if (!q) return;
-
-    if (low.includes('war room') || low.includes('war board')) {
-      atlasSpeak('Opening Atlas War Room.');
-      if (settings.atlasUrl) window.open(`${settings.atlasUrl}#warroom`, '_blank');
+    if (low.includes('balance')) { atlasOut.textContent = `Balance: ${fmtMoney(computeCurrentBalance())}`; return; }
+    if (low.includes('week')) {
+      const total = shifts.filter(s => s.date >= weekStartISO(todayISO())).reduce((s,x)=>s+Number(x.earnings||0),0);
+      atlasOut.textContent = `This week: ${fmtMoney(total)}`; return;
+    }
+    if (low.includes('bill')) {
+      const up = bills.filter(b => b.dueDate >= todayISO() && billRemaining(b) > 0.009).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,3);
+      atlasOut.textContent = up.length ? up.map(b => `${b.name}: ${fmtMoney(billRemaining(b))} (${b.dueDate})`).join(' · ') : 'No unpaid upcoming bills.';
       return;
     }
-    if (low.includes('intel')) {
-      atlasSpeak('Opening Atlas Intel.');
-      if (settings.atlasUrl) window.open(`${settings.atlasUrl}#intel`, '_blank');
-      return;
-    }
-    if (low.includes('balance') || low.includes('how much money')) {
-      atlasSpeak(`Your current RouteLedger balance is ${fmtMoney(computeCurrentBalance())}.`);
-      return;
-    }
-    if (low.includes('this week') || low.includes('per week')) {
-      const ws = weekStartISO(todayISO());
-      const total = shifts.filter(s => s.date >= ws).reduce((s,x)=>s+Number(x.earnings||0),0);
-      atlasSpeak(`You have made ${fmtMoney(total)} so far this week.`);
-      return;
-    }
-    const apps = ['doordash', 'uber', 'spark', 'amazon flex'];
-    const foundApp = apps.find(a => low.includes(a));
-    if (foundApp) {
-      const total = shifts.filter(s => (s.app||'').toLowerCase().includes(foundApp)).reduce((s,x)=>s+Number(x.earnings||0),0);
-      atlasSpeak(`Total recorded on ${foundApp} is ${fmtMoney(total)}.`);
-      return;
-    }
-    if (low.includes('bill') && (low.includes('upcoming') || low.includes('due') || low.includes('status') || low.includes('coming'))) {
-      const t = todayISO();
-      const up = bills.filter(b => b.dueDate >= t && billRemaining(b) > 0.009).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,3);
-      if (!up.length) return atlasSpeak('You have no unpaid upcoming bills.');
-      atlasSpeak('Upcoming bills: ' + up.map(b => `${b.name}, ${fmtMoney(billRemaining(b))} left, due ${b.dueDate}`).join('. '));
-      return;
-    }
-    if (low.startsWith('add ') && low.includes('bill')) {
-      const amtMatch = q.match(/\$?(\d+(?:\.\d{1,2})?)/);
-      const dateMatch = q.match(/(\d{4}-\d{2}-\d{2})/);
-      const name = q.replace(/add|\$?\d+(?:\.\d{1,2})?|bill|due|\d{4}-\d{2}-\d{2}/gi, '').trim() || 'Bill';
-      const amount = amtMatch ? Number(amtMatch[1]) : 0;
-      const dueDate = dateMatch ? dateMatch[1] : todayISO();
-      if (amount > 0) {
-        bills.push({ id: 'b_' + Date.now(), name, amount, dueDate, payments: [] });
-        saveJSON(K_BILLS, bills); renderCalendar(); renderBillsDropdown();
-        atlasSpeak(`Added ${name} for ${fmtMoney(amount)} due ${dueDate}.`);
-        return;
-      }
-    }
-    atlasSpeak(`I heard: "${q}". You can ask about your balance, weekly earnings, per-app totals, upcoming bills, add a bill, or open War Room or Intel.`);
+    atlasOut.textContent = 'Tap the A orb to talk live with Atlas.';
   }
 
-  function startAtlasListen() {
-    atlasDrawer.classList.add('open');
-    atlasBtn.classList.add('listening');
-
-    const capSpeech = window.Capacitor?.Plugins?.SpeechRecognition;
-    if (capSpeech?.start) {
-      atlasOut.textContent = 'Listening...';
-      capSpeech.requestPermissions?.()
-        .then(() => capSpeech.start({ language: 'en-US', partialResults: true, popup: false }))
-        .then((res) => {
-          const text = res?.matches?.[0];
-          if (text) {
-            atlasOut.textContent = `You: ${text}`;
-            handleAtlasCommand(text);
-          }
-        })
-        .catch((err) => {
-          atlasBtn.classList.remove('listening');
-          atlasOut.textContent = `Mic error: ${err?.message || err}. Type below.`;
-        });
-      return;
-    }
-
-    if (!SpeechRec) {
-      atlasBtn.classList.remove('listening');
-      atlasOut.textContent = 'WebView has no SpeechRecognition API. Type your command below.';
-      return;
-    }
-
-    rec = new SpeechRec();
-    rec.lang = 'en-US';
-    rec.interimResults = false;
-    rec.onresult = (e) => {
-      const text = e.results[0][0].transcript;
-      atlasOut.textContent = `You: ${text}`;
-      handleAtlasCommand(text);
-    };
-    rec.onend = () => atlasBtn.classList.remove('listening');
-    rec.onerror = (e) => {
-      atlasBtn.classList.remove('listening');
-      atlasOut.textContent = `Speech error: ${e.error || 'unknown'}. Type below.`;
-    };
-    try {
-      atlasOut.textContent = 'Listening...';
-      rec.start();
-    } catch (err) {
-      atlasBtn.classList.remove('listening');
-      atlasOut.textContent = `Could not start mic: ${err?.message || err}.`;
-    }
-  }
-
-  function stopAtlasListen() {
-    atlasBtn.classList.remove('listening');
-    const capSpeech = window.Capacitor?.Plugins?.SpeechRecognition;
-    if (capSpeech?.stop) {
-      try { capSpeech.stop(); } catch {}
-    }
-    if (rec) {
-      try { rec.stop(); } catch {}
-    }
-  }
-
-  atlasBtn.addEventListener('touchstart', (e) => { e.preventDefault(); startAtlasListen(); }, { passive: false });
-  atlasBtn.addEventListener('touchend', (e) => { e.preventDefault(); stopAtlasListen(); });
-  atlasBtn.addEventListener('touchcancel', () => stopAtlasListen());
-  atlasBtn.addEventListener('mousedown', () => startAtlasListen());
-  atlasBtn.addEventListener('mouseup', () => stopAtlasListen());
-  document.getElementById('atlasCloseBtn').onclick = () => atlasDrawer.classList.remove('open');
+  atlasBtn.addEventListener('click', () => isSessionActive ? endLiveSession() : startLiveSession());
+  document.getElementById('atlasCloseBtn').onclick = () => { endLiveSession(); atlasDrawer.classList.remove('open'); };
   document.getElementById('atlasSendBtn').onclick = () => {
     const inp = document.getElementById('atlasTextInput');
-    handleAtlasCommand(inp.value);
+    handleAtlasText(inp.value);
     inp.value = '';
   };
-  document.getElementById('openAtlasWarRoomBtn').onclick = () => {
-    if (settings.atlasUrl) window.open(`${settings.atlasUrl}#warroom`, '_blank');
-  };
-  document.getElementById('openAtlasIntelBtn').onclick = () => {
-    if (settings.atlasUrl) window.open(`${settings.atlasUrl}#intel`, '_blank');
-  };
+  document.getElementById('openAtlasWarRoomBtn').onclick = () => { if (settings.atlasUrl) window.open(`${settings.atlasUrl}#warroom`, '_blank'); };
+  document.getElementById('openAtlasIntelBtn').onclick = () => { if (settings.atlasUrl) window.open(`${settings.atlasUrl}#intel`, '_blank'); };
 
   // Init
   initMap();
