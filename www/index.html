@@ -99,7 +99,6 @@
     #view-map.active { display: flex; }
     #map-container { flex: 1; min-height: 0; width: 100%; position: relative; background: #0b0f17; }
     #map { position: absolute; inset: 0; width: 100%; height: 100%; background: #0b0f17; z-index: 1; }
-    /* Dark mode filter for free OpenStreetMap tiles */
     .leaflet-tile-pane {
       filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(92%);
     }
@@ -1089,7 +1088,7 @@
   document.getElementById('topSettingsBtn').onclick = () => showView('settings');
   document.getElementById('openHistoryFromSettingsBtn').onclick = () => showView('history');
 
-  // ---------- Atlas Assistant (Press-and-Hold Fixed) ----------
+  // ---------- Atlas Assistant (Capacitor Native Bridge + Error Readout) ----------
   const atlasBtn = document.getElementById('atlasOrbBtn');
   const atlasDrawer = document.getElementById('atlasDrawer');
   const atlasOut = document.getElementById('atlasTranscript');
@@ -1163,25 +1162,63 @@
   function startAtlasListen() {
     atlasDrawer.classList.add('open');
     atlasBtn.classList.add('listening');
-    if (SpeechRec) {
-      rec = new SpeechRec();
-      rec.lang = 'en-US';
-      rec.interimResults = false;
-      rec.onresult = (e) => {
-        const text = e.results[0][0].transcript;
-        atlasOut.textContent = `You: ${text}`;
-        handleAtlasCommand(text);
-      };
-      rec.onend = () => atlasBtn.classList.remove('listening');
-      rec.onerror = () => atlasBtn.classList.remove('listening');
-      try { rec.start(); } catch {}
-    } else {
-      atlasOut.textContent = 'Voice recognition unavailable in this WebView. Type your command below.';
+
+    const capSpeech = window.Capacitor?.Plugins?.SpeechRecognition;
+    if (capSpeech?.start) {
+      atlasOut.textContent = 'Listening...';
+      capSpeech.requestPermissions?.()
+        .then(() => capSpeech.start({ language: 'en-US', partialResults: true, popup: false }))
+        .then((res) => {
+          const text = res?.matches?.[0];
+          if (text) {
+            atlasOut.textContent = `You: ${text}`;
+            handleAtlasCommand(text);
+          }
+        })
+        .catch((err) => {
+          atlasBtn.classList.remove('listening');
+          atlasOut.textContent = `Mic error: ${err?.message || err}. Type below.`;
+        });
+      return;
+    }
+
+    if (!SpeechRec) {
+      atlasBtn.classList.remove('listening');
+      atlasOut.textContent = 'WebView has no SpeechRecognition API. Type your command below.';
+      return;
+    }
+
+    rec = new SpeechRec();
+    rec.lang = 'en-US';
+    rec.interimResults = false;
+    rec.onresult = (e) => {
+      const text = e.results[0][0].transcript;
+      atlasOut.textContent = `You: ${text}`;
+      handleAtlasCommand(text);
+    };
+    rec.onend = () => atlasBtn.classList.remove('listening');
+    rec.onerror = (e) => {
+      atlasBtn.classList.remove('listening');
+      atlasOut.textContent = `Speech error: ${e.error || 'unknown'}. Type below.`;
+    };
+    try {
+      atlasOut.textContent = 'Listening...';
+      rec.start();
+    } catch (err) {
+      atlasBtn.classList.remove('listening');
+      atlasOut.textContent = `Could not start mic: ${err?.message || err}.`;
     }
   }
+
   function stopAtlasListen() {
     atlasBtn.classList.remove('listening');
-    if (rec) { try { rec.stop(); } catch {} }
+    const capSpeech = window.Capacitor?.Plugins?.SpeechRecognition;
+    if (capSpeech?.stop) {
+      try { capSpeech.stop(); } catch {}
+    }
+    if (rec) {
+      try { rec.stop(); } catch {}
+    }
   }
 
   atlasBtn.addEventListener('touchstart', (e) => { e.preventDefault(); startAtlasListen(); }, { passive: false });
