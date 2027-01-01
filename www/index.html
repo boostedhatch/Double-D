@@ -1088,7 +1088,7 @@
   document.getElementById('topSettingsBtn').onclick = () => showView('settings');
   document.getElementById('openHistoryFromSettingsBtn').onclick = () => showView('history');
 
-  // ---------- Atlas Assistant (Capacitor Native Bridge + Fixed TTS) ----------
+  // ---------- Atlas Assistant (Capacitor Native Bridge + Native AndroidTTS) ----------
   const atlasBtn = document.getElementById('atlasOrbBtn');
   const atlasDrawer = document.getElementById('atlasDrawer');
   const atlasOut = document.getElementById('atlasTranscript');
@@ -1097,6 +1097,10 @@
 
   function atlasSpeak(text) {
     atlasOut.textContent = text;
+    if (window.AndroidTTS && typeof window.AndroidTTS.speak === 'function') {
+      window.AndroidTTS.speak(text);
+      return;
+    }
     if (!('speechSynthesis' in window)) return;
 
     const speakNow = () => {
