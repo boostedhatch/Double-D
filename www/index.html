@@ -634,7 +634,10 @@
   function computeBillScheduleForDay(bill, targetISO) {
     const totalAmt = Math.max(0, Number(bill.amount || 0));
     const remTotal = billRemaining(bill);
-    const anchorStart = getChainedAnchorStart(bill);
+    const chainedStart = getChainedAnchorStart(bill);
+    const anchorStart = (remTotal > 0.009 && !isQueuedLaterSameName(bill) && targetISO <= bill.dueDate && chainedStart > targetISO)
+      ? targetISO
+      : chainedStart;
     const endDay = bill.dueDate >= anchorStart ? bill.dueDate : anchorStart;
     const lockedDays = Math.max(1, daysBetween(anchorStart, endDay) + 1);
     const lockedDailyTarget = totalAmt / lockedDays;
