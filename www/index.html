@@ -668,6 +668,28 @@
     };
   }
 
+  function computeBillDueThroughDay(bill, targetISO = todayISO()) {
+    const totalAmt = Math.max(0, Number(bill.amount || 0));
+    const remTotal = billRemaining(bill);
+    if (remTotal <= 0.009 || isQueuedLaterSameName(bill)) return 0;
+
+    const anchorStart = bill.addedDate || bill.dueDate || targetISO;
+    const endDay = bill.dueDate >= anchorStart ? bill.dueDate : anchorStart;
+    const lockedDays = Math.max(1, daysBetween(anchorStart, endDay) + 1);
+    const lockedDailyTarget = totalAmt / lockedDays;
+
+    const walkEnd = targetISO < endDay ? targetISO : endDay;
+    const cumulativeTarget = walkEnd < anchorStart
+      ? 0
+      : Math.min(totalAmt, (daysBetween(anchorStart, walkEnd) + 1) * lockedDailyTarget);
+
+    const paidThroughDay = (bill.payments || [])
+      .filter(p => (p.date || '') <= targetISO)
+      .reduce((s, p) => s + Number(p.amount || 0), 0);
+
+    return Math.min(remTotal, Math.max(0, cumulativeTarget - paidThroughDay));
+  }
+
   function billDailyTarget(bill) {
     if (isQueuedLaterSameName(bill)) return 0;
     return computeBillScheduleForDay(bill, todayISO()).dayRemainingAfterRollover;
@@ -913,11 +935,17 @@
 
     return eligibleBills.map(b => {
       const val = allocMap[b.id] ? allocMap[b.id].toFixed(2) : '';
+      const dueToday = computeBillDueThroughDay(b, todayISO());
+      const queued = isQueuedLaterSameName(b);
+      const dueLabel = queued ? 'Queued' : fmtMoney(dueToday);
+      const dueColor = (queued || dueToday <= 0.009) ? 'var(--green)' : 'var(--orange)';
       return `
         <div class="alloc-row">
           <div>
             <div style="font-weight:700;font-size:13px;">${b.name} <span style="color:var(--muted);font-weight:400;">(${b.dueDate})</span></div>
-            <div style="font-size:11px;color:var(--muted);">Rem: ${fmtMoney(billRemaining(b))} • Today target: ${fmtMoney(billDailyTarget(b))}</div>
+            <div style="font-size:11px;color:var(--muted);">
+              <span style="color:${dueColor};font-weight:700;">Due today: ${dueLabel}</span> • Rem: ${fmtMoney(billRemaining(b))}
+            </div>
           </div>
           <input type="number" step="0.01" data-bill-id="${b.id}" class="${className}" value="${val}" placeholder="0.00" />
         </div>
@@ -1120,20 +1148,21 @@
       return;
     }
     dd.innerHTML = list.map(b => {
-      const col = billStatusColor(b);
-      const cls = col === 'green' ? 'badge-green' : (col === 'orange' ? 'badge-orange' : 'badge-red');
-      const needToday = billDailyTarget(b);
+      const dueToday = computeBillDueThroughDay(b, todayISO());
       const paid = billPaidTotal(b);
+      const rem = billRemaining(b);
       const queued = isQueuedLaterSameName(b);
+      const cls = (queued || dueToday <= 0.009) ? 'badge-green' : (billPaidToday(b) > 0 ? 'badge-orange' : 'badge-red');
       return `
         <div class="bill-row">
           <div class="bill-row-top">
             <span>${b.name} (${b.dueDate.slice(5)})</span>
-            <span class="${cls}">${queued ? 'Queued' : fmtMoney(needToday) + ' today'}</span>
+            <span class="${cls}">${queued ? 'Queued' : 'Due today: ' + fmtMoney(dueToday)}</span>
           </div>
           <div class="bill-row-sub">
+            <span style="color:${dueToday <= 0.009 ? 'var(--green)' : 'var(--text)'};font-weight:700;">Due today: ${queued ? 'Queued' : fmtMoney(dueToday)}</span>
             <span>Paid: ${fmtMoney(paid)} / ${fmtMoney(b.amount)}</span>
-            <span>Left: ${fmtMoney(billRemaining(b))}</span>
+            <span>Left: ${fmtMoney(rem)}</span>
           </div>
         </div>
       `;
