@@ -82,11 +82,11 @@
       padding: 10px; border-radius: 10px; background: var(--panel-2);
       border: 1px solid var(--border); margin-bottom: 8px;
     }
-    .bill-row-top { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
-    .bill-row-sub { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
-    .badge-red { color: var(--red); background: var(--red-dim); padding: 2px 7px; border-radius: 6px; font-weight: 700; }
-    .badge-orange { color: var(--orange); background: var(--orange-dim); padding: 2px 7px; border-radius: 6px; font-weight: 700; }
-    .badge-green { color: var(--green); background: var(--green-dim); padding: 2px 7px; border-radius: 6px; font-weight: 700; }
+    .bill-row-top { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; gap: 8px; }
+    .bill-row-sub { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .badge-red { color: var(--red); background: var(--red-dim); padding: 2px 7px; border-radius: 6px; font-weight: 700; white-space: nowrap; }
+    .badge-orange { color: var(--orange); background: var(--orange-dim); padding: 2px 7px; border-radius: 6px; font-weight: 700; white-space: nowrap; }
+    .badge-green { color: var(--green); background: var(--green-dim); padding: 2px 7px; border-radius: 6px; font-weight: 700; white-space: nowrap; }
 
     /* Views Framework */
     .content { flex: 1; position: relative; overflow: hidden; width: 100%; height: 100%; }
@@ -582,12 +582,10 @@
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   };
 
-  // ---------- Bill Math, Queuing & Rollover Targets (#22) ----------
+  // ---------- Bill Math, Queuing, Locked Window & Rollover Ledger (#22, #23) ----------
   const billPaidTotal = (b) => (b.payments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
-  const billPaidToday = (b) => {
-    const t = todayISO();
-    return (b.payments || []).filter(p => p.date === t).reduce((s, p) => s + Number(p.amount || 0), 0);
-  };
+  const billPaidOnDate = (b, iso) => (b.payments || []).filter(p => p.date === iso).reduce((s, p) => s + Number(p.amount || 0), 0);
+  const billPaidToday = (b) => billPaidOnDate(b, todayISO());
   const billRemaining = (b) => Math.max(0, Number(b.amount) - billPaidTotal(b));
 
   function isQueuedLaterSameName(bill) {
@@ -603,41 +601,52 @@
   }
 
   function computeBillScheduleForDay(bill, targetISO) {
-    const today = todayISO();
-    let rem = Math.max(0, Number(bill.amount || 0));
+    const totalAmt = Math.max(0, Number(bill.amount || 0));
+    const remTotal = billRemaining(bill);
+    const anchorStart = bill.addedDate || bill.dueDate || todayISO();
+    const endDay = bill.dueDate >= anchorStart ? bill.dueDate : anchorStart;
+    const lockedDays = Math.max(1, daysBetween(anchorStart, endDay) + 1);
+    const lockedDailyTarget = totalAmt / lockedDays;
+
     const payments = (bill.payments || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
     let payIdx = 0;
 
-    // Apply payments prior to today first
-    while (payIdx < payments.length && (payments[payIdx].date || '') < today) {
-      rem = Math.max(0, rem - Number(payments[payIdx].amount || 0));
+    // Any payments made before anchorStart seed the initial rollover credit pool
+    let creditPool = 0;
+    while (payIdx < payments.length && (payments[payIdx].date || '') < anchorStart) {
+      creditPool += Number(payments[payIdx].amount || 0);
       payIdx++;
     }
 
-    const endDay = bill.dueDate >= today ? bill.dueDate : today;
-    const totalSpan = Math.max(1, daysBetween(today, endDay) + 1);
-    let cursor = today;
-    let dayNeed = 0;
-    let dayPaid = 0;
+    const walkEnd = targetISO > endDay ? targetISO : endDay;
+    const span = Math.max(1, daysBetween(anchorStart, walkEnd) + 1);
+    let cursor = anchorStart;
 
-    for (let i = 0; i < totalSpan; i++) {
+    let dayTarget = lockedDailyTarget;
+    let dayPaid = 0;
+    let dayRolloverIn = 0;
+    let dayRemainingAfterRollover = remTotal <= 0.009 ? 0 : lockedDailyTarget;
+
+    for (let i = 0; i < span; i++) {
+      let paidOnCursor = 0;
       while (payIdx < payments.length && (payments[payIdx].date || '') <= cursor) {
-        rem = Math.max(0, rem - Number(payments[payIdx].amount || 0));
+        paidOnCursor += Number(payments[payIdx].amount || 0);
         payIdx++;
       }
 
-      const daysLeft = Math.max(1, daysBetween(cursor, endDay) + 1);
-      const rawTarget = rem <= 0.009 ? 0 : rem / daysLeft;
-      const paidOnCursor = (bill.payments || [])
-        .filter(p => p.date === cursor)
-        .reduce((s, p) => s + Number(p.amount || 0), 0);
+      const rolloverIn = Math.max(0, creditPool);
+      const effectiveTarget = cursor <= endDay ? lockedDailyTarget : 0;
+      const available = rolloverIn + paidOnCursor;
+      const remainingNeed = remTotal <= 0.009 ? 0 : Math.max(0, effectiveTarget - available);
 
-      // Overpayment rolls forward into subsequent days' remaining balance
-      const remainingNeedOnCursor = Math.max(0, rawTarget - paidOnCursor);
+      // Carry surplus (or deficit if underpaid) into creditPool for subsequent days
+      creditPool = (rolloverIn + paidOnCursor) - effectiveTarget;
 
       if (cursor === targetISO) {
-        dayNeed = remainingNeedOnCursor;
+        dayTarget = effectiveTarget;
         dayPaid = paidOnCursor;
+        dayRolloverIn = rolloverIn;
+        dayRemainingAfterRollover = remainingNeed;
         break;
       }
       cursor = addDaysISO(cursor, 1);
@@ -647,17 +656,21 @@
       billId: bill.id,
       name: bill.name,
       dueDate: bill.dueDate,
-      totalAmount: Number(bill.amount || 0),
-      remainingTotal: billRemaining(bill),
-      dayNeed,
+      addedDate: anchorStart,
+      lockedDays,
+      totalAmount: totalAmt,
+      remainingTotal: remTotal,
+      lockedDailyTarget: dayTarget,
       dayPaid,
+      dayRolloverIn,
+      dayRemainingAfterRollover,
       queued: isQueuedLaterSameName(bill)
     };
   }
 
   function billDailyTarget(bill) {
     if (isQueuedLaterSameName(bill)) return 0;
-    return computeBillScheduleForDay(bill, todayISO()).dayNeed;
+    return computeBillScheduleForDay(bill, todayISO()).dayRemainingAfterRollover;
   }
 
   function billStatusColor(bill) {
@@ -1184,11 +1197,10 @@
     const p = document.getElementById('calDayPanel');
     const dayBills = bills.filter(b => b.dueDate === selectedDate);
     const dayNotes = notes.filter(n => n.date === selectedDate);
-    const today = todayISO();
 
-    // #22: Active bills covering selectedDate with rollover daily target math
+    // #22 & #23: Active bills covering selectedDate with locked-window rollover ledger
     const activeTargets = bills
-      .filter(b => billRemaining(b) > 0.009 && (b.dueDate >= selectedDate || (selectedDate === today && b.dueDate < today)))
+      .filter(b => billRemaining(b) > 0.009 && (b.addedDate || b.dueDate) <= selectedDate && b.dueDate >= selectedDate)
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
       .map(b => computeBillScheduleForDay(b, selectedDate));
 
@@ -1197,20 +1209,22 @@
         <strong>${selectedDate}</strong>
         <button id="addEntryBtn" class="btn small primary">+ Add Bill / Note</button>
       </div>
-      <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px;">Daily Bill Targets (Rollover Applied)</div>
+      <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px;">Daily Bill Targets (Locked Window + Rollover)</div>
       ${activeTargets.length ? activeTargets.map(tItem => {
-        const met = tItem.queued || tItem.dayNeed <= 0.009;
-        const badgeCls = met ? 'badge-green' : (tItem.dayPaid > 0 ? 'badge-orange' : 'badge-red');
-        const label = tItem.queued ? 'Queued' : (met ? '$0.00' : fmtMoney(tItem.dayNeed));
+        const met = tItem.queued || tItem.dayRemainingAfterRollover <= 0.009;
+        const badgeCls = met ? 'badge-green' : (tItem.dayPaid > 0 || tItem.dayRolloverIn > 0 ? 'badge-orange' : 'badge-red');
+        const label = tItem.queued ? 'Queued' : (met ? '$0.00' : fmtMoney(tItem.dayRemainingAfterRollover));
         return `
           <div class="bill-row">
             <div class="bill-row-top">
-              <span>${tItem.name} <span style="color:var(--muted);font-weight:400;font-size:12px;">(Due ${tItem.dueDate.slice(5)})</span></span>
+              <span>${tItem.name} <span style="color:var(--muted);font-weight:400;font-size:12px;">(Due ${tItem.dueDate.slice(5)} • ${tItem.lockedDays}d)</span></span>
               <span class="${badgeCls}">${label}</span>
             </div>
             <div class="bill-row-sub">
-              <span>Rem: ${fmtMoney(tItem.remainingTotal)}</span>
-              <span>Paid that day: ${fmtMoney(tItem.dayPaid)}</span>
+              <span>Target: ${fmtMoney(tItem.lockedDailyTarget)}</span>
+              <span>Paid: ${fmtMoney(tItem.dayPaid)}</span>
+              <span>Rollover: ${fmtMoney(tItem.dayRolloverIn)}</span>
+              <span>Bill Left: ${fmtMoney(tItem.remainingTotal)}</span>
             </div>
           </div>
         `;
@@ -1263,7 +1277,7 @@
       const name = document.getElementById('dmBillName').value.trim();
       const amount = Number(document.getElementById('dmBillAmount').value || 0);
       if (!name || amount <= 0) return;
-      bills.push({ id: 'b_' + Date.now(), name, amount, dueDate: selectedDate, payments: [] });
+      bills.push({ id: 'b_' + Date.now(), name, amount, dueDate: selectedDate, addedDate: todayISO(), payments: [] });
       if (!savedBillNames.includes(name)) { savedBillNames.push(name); saveJSON(K_NAMES, savedBillNames); }
       saveJSON(K_BILLS, bills);
     } else {
@@ -1679,7 +1693,7 @@
         idle: activeShift.idle
       } : null,
       bills: bills.map(b => ({
-        id: b.id, name: b.name, dueDate: b.dueDate, amount: b.amount,
+        id: b.id, name: b.name, dueDate: b.dueDate, addedDate: b.addedDate || t, amount: b.amount,
         paidTotal: Number(billPaidTotal(b).toFixed(2)),
         remaining: Number(billRemaining(b).toFixed(2)),
         dailyTargetToday: Number(billDailyTarget(b).toFixed(2)),
@@ -1731,7 +1745,7 @@
         const amt = Number(args.amount || 0);
         const due = args.dueDate || todayISO();
         if (!bName || amt <= 0) return { ok: false, error: 'Invalid bill name or amount' };
-        const b = { id: 'b_' + Date.now(), name: bName, amount: amt, dueDate: due, payments: [] };
+        const b = { id: 'b_' + Date.now(), name: bName, amount: amt, dueDate: due, addedDate: todayISO(), payments: [] };
         bills.push(b);
         if (!savedBillNames.includes(bName)) { savedBillNames.push(bName); saveJSON(K_NAMES, savedBillNames); }
         saveJSON(K_BILLS, bills);
