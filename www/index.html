@@ -705,14 +705,15 @@
     if (remTotal <= 0.009 || isQueuedLaterSameName(bill)) return 0;
 
     const anchorStart = getChainedAnchorStart(bill);
-    const endDay = bill.dueDate >= anchorStart ? bill.dueDate : anchorStart;
-    const lockedDays = Math.max(1, daysBetween(anchorStart, endDay) + 1);
+    const effectiveStart = anchorStart < targetISO ? anchorStart : targetISO;
+    const endDay = bill.dueDate >= effectiveStart ? bill.dueDate : effectiveStart;
+    const lockedDays = Math.max(1, daysBetween(effectiveStart, endDay) + 1);
     const lockedDailyTarget = totalAmt / lockedDays;
 
     const walkEnd = targetISO < endDay ? targetISO : endDay;
-    const cumulativeTarget = walkEnd < anchorStart
+    const cumulativeTarget = walkEnd < effectiveStart
       ? 0
-      : Math.min(totalAmt, (daysBetween(anchorStart, walkEnd) + 1) * lockedDailyTarget);
+      : Math.min(totalAmt, (daysBetween(effectiveStart, walkEnd) + 1) * lockedDailyTarget);
 
     const paidThroughDay = (bill.payments || [])
       .filter(p => (p.date || '') <= targetISO)
@@ -1258,12 +1259,12 @@
     const dayBills = bills.filter(b => b.dueDate === selectedDate);
     const dayNotes = notes.filter(n => n.date === selectedDate);
 
-    // #22 & #23: Active bills covering selectedDate with chained-window rollover ledger
+    // #22 & #23: Active bills covering selectedDate with chained-window rollover ledger (plus unpaid upcoming bills not yet past dueDate)
     const activeTargets = bills
       .filter(b => {
         if (billRemaining(b) <= 0.009) return false;
         const anchorStart = getChainedAnchorStart(b);
-        return anchorStart <= selectedDate && b.dueDate >= selectedDate;
+        return (anchorStart <= selectedDate && b.dueDate >= selectedDate) || (!isQueuedLaterSameName(b) && b.dueDate >= selectedDate);
       })
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
       .map(b => computeBillScheduleForDay(b, selectedDate));
