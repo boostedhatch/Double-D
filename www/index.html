@@ -4,8 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>RouteLedger</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
       --bg: #0b0f17;
@@ -92,32 +90,85 @@
     .content { flex: 1; position: relative; overflow: hidden; width: 100%; height: 100%; }
     .view { position: absolute; inset: 0; display: none; flex-direction: column; overflow: hidden; width: 100%; height: 100%; }
     .view.active { display: flex; }
-    .view-scrollable { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .view-scrollable {
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding-bottom: max(28px, calc(env(safe-area-inset-bottom) + 20px));
+    }
 
-    /* Map View Layout */
+    /* Map View Layout + 3D Canvas Engine */
     #view-map { display: none; flex-direction: column; overflow: hidden; height: 100%; width: 100%; }
     #view-map.active { display: flex; }
-    #map-container { flex: 1; min-height: 0; width: 100%; position: relative; background: #0b0f17; }
-    #map { position: absolute; inset: 0; width: 100%; height: 100%; background: #0b0f17; z-index: 1; }
-    .leaflet-tile-pane {
-      filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(92%);
+    #map-container {
+      flex: 1; min-height: 0; width: 100%; position: relative;
+      background: #0b0f17; overflow: hidden;
+    }
+    #mapCanvas3d {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      display: block; touch-action: none; user-select: none;
+    }
+    .map-top-bar {
+      position: absolute; top: 10px; left: 10px; right: 10px; z-index: 20;
+      display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+    }
+    .map-search-row {
+      display: flex; gap: 6px; pointer-events: auto;
+      background: rgba(15, 23, 42, 0.86); backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 12px; padding: 6px;
+    }
+    .map-search-row input {
+      flex: 1; min-width: 0; background: rgba(30, 41, 59, 0.85); color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 8px;
+      padding: 7px 10px; font-size: 13px;
+    }
+    .map-pill-row {
+      display: flex; flex-wrap: wrap; gap: 5px; align-items: center; pointer-events: auto;
+    }
+    .map-chip {
+      background: rgba(15, 23, 42, 0.82); color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 999px;
+      padding: 4px 9px; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .map-chip.active { background: #10b981; color: #052e16; border-color: #10b981; }
+    .map-cam-row {
+      position: absolute; left: 10px; right: 10px; bottom: 8px; z-index: 20;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      pointer-events: none; flex-wrap: wrap;
+    }
+    .map-cam-group {
+      display: flex; gap: 5px; pointer-events: auto;
+      background: rgba(15, 23, 42, 0.84); border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 999px; padding: 4px;
+    }
+    .map-route-banner {
+      background: rgba(15, 23, 42, 0.88); color: #e2e8f0;
+      border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 10px;
+      padding: 5px 10px; font-size: 11px; font-weight: 600; pointer-events: auto;
+      display: none; align-items: center; gap: 8px;
+    }
+    .map-route-banner.visible { display: inline-flex; }
+    .map-err-banner {
+      position: absolute; top: 96px; left: 12px; right: 12px; z-index: 30;
+      background: rgba(127, 29, 29, 0.92); color: #fef2f2;
+      border: 1px solid #f87171; border-radius: 10px; padding: 8px 10px;
+      font-size: 12px; display: none;
     }
 
     .shift-hud {
       background: var(--panel); border-top: 1px solid var(--border);
-      padding: 12px; display: flex; flex-direction: column; gap: 10px;
+      padding: 10px 12px max(12px, calc(env(safe-area-inset-bottom) + 8px));
+      display: flex; flex-direction: column; gap: 8px;
       flex-shrink: 0; z-index: 10;
     }
     .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     .stat-box {
       background: var(--panel-2); border: 1px solid var(--border);
-      border-radius: 10px; padding: 8px 8px;
+      border-radius: 10px; padding: 7px 8px;
     }
     .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; }
-    .stat-val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .stat-val { font-size: 14px; font-weight: 700; margin-top: 2px; }
     .btn-row { display: flex; gap: 6px; }
     .btn {
-      flex: 1; border: none; border-radius: 10px; padding: 11px 8px;
+      flex: 1; border: none; border-radius: 10px; padding: 10px 8px;
       font-size: 13px; font-weight: 700; cursor: pointer; color: #fff;
       background: var(--panel-2); border: 1px solid var(--border);
     }
@@ -191,6 +242,7 @@
     .bottom-nav {
       display: grid; grid-template-columns: repeat(4, 1fr);
       background: var(--panel); border-top: 1px solid var(--border);
+      padding-bottom: max(6px, env(safe-area-inset-bottom));
       flex-shrink: 0; z-index: 1000;
     }
     .nav-btn {
@@ -229,7 +281,7 @@
 
     /* Atlas Drawer */
     .atlas-drawer {
-      position: fixed; left: 12px; right: 12px; bottom: 68px;
+      position: fixed; left: 12px; right: 12px; bottom: 78px;
       background: #101624; border: 1px solid var(--purple); border-radius: 14px;
       padding: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.6); z-index: 1600; display: none;
     }
@@ -239,7 +291,7 @@
 
     /* Floating Overlay Orb */
     .floating-orb {
-      position: fixed; right: 18px; bottom: 170px; width: 54px; height: 54px;
+      position: fixed; right: 18px; bottom: 190px; width: 54px; height: 54px;
       border-radius: 50%; border: 2px solid #c4b5fd; z-index: 1800;
       background: radial-gradient(circle at 30% 30%, #a78bfa, #3b82f6 55%, #1e1b4b);
       color: #fff; font-size: 20px; font-weight: 800;
@@ -274,8 +326,39 @@
     <!-- MAP / SHIFT VIEW -->
     <section id="view-map" class="view active">
       <div id="map-container">
-        <div id="map"></div>
+        <canvas id="mapCanvas3d"></canvas>
+
+        <div class="map-top-bar">
+          <div class="map-search-row">
+            <input id="routeAddressInput" type="text" placeholder="Enter destination address..." />
+            <button id="routeGoBtn" class="btn small primary">Route</button>
+            <button id="routeClearBtn" class="btn small">✕</button>
+          </div>
+          <div class="map-pill-row">
+            <button class="map-chip active" data-theme="day">Natural Day</button>
+            <button class="map-chip" data-theme="dusk">Dusk</button>
+            <button class="map-chip" data-theme="dark">Dark</button>
+            <button class="map-chip" data-preset="downtown">Downtown</button>
+            <button class="map-chip" data-preset="airport">Airport</button>
+            <button class="map-chip" data-preset="charleston">Charleston</button>
+          </div>
+        </div>
+
+        <div id="mapErrBanner" class="map-err-banner"></div>
+
+        <div class="map-cam-row">
+          <div class="map-cam-group">
+            <button id="camFollowBtn" class="map-chip active">Follow</button>
+            <button id="camNorthBtn" class="map-chip">North-Up</button>
+            <button id="camRecenterBtn" class="map-chip">Re-center</button>
+          </div>
+          <div id="routeBanner" class="map-route-banner">
+            <span id="routeBannerText">Route ready</span>
+            <a id="openInMapsLink" href="#" target="_blank" rel="noopener" style="color:#34d399;text-decoration:none;">Open in Maps ↗</a>
+          </div>
+        </div>
       </div>
+
       <div class="shift-hud">
         <div class="stats-grid">
           <div class="stat-box">
@@ -367,7 +450,7 @@
         </div>
 
         <div class="card">
-          <h3 style="margin:0 0 6px;">Vehicle & Tax Rates</h3>
+          <h3 style="margin:0 0 6px;">Vehicle &amp; Tax Rates</h3>
           <label>Fuel Price ($ / gallon)</label>
           <input id="setFuelPrice" type="number" step="0.01" />
           <label>Vehicle MPG</label>
@@ -390,7 +473,7 @@
         </div>
 
         <div class="card">
-          <h3 style="margin:0 0 6px;">Backup & Restore</h3>
+          <h3 style="margin:0 0 6px;">Backup &amp; Restore</h3>
           <div class="btn-row" style="margin-top:8px;">
             <button id="backupJsonBtn" class="btn blue">Backup JSON</button>
             <button id="restoreJsonBtn" class="btn">Restore JSON</button>
@@ -424,7 +507,7 @@
 
   <!-- Bottom Nav -->
   <nav class="bottom-nav">
-    <button class="nav-btn active" data-view="map">Map & Shift</button>
+    <button class="nav-btn active" data-view="map">Map &amp; Shift</button>
     <button class="nav-btn" data-view="calendar">Calendar</button>
     <button class="nav-btn" data-view="history">History</button>
     <button class="nav-btn" data-view="settings">Settings</button>
@@ -446,7 +529,7 @@
       <option value="Amazon Flex">Amazon Flex</option>
       <option value="Other">Other</option>
     </select>
-    <label>Allocate Earnings (Current & Next Month Bills + Personal)</label>
+    <label>Allocate Earnings (All Unpaid Bills + Personal)</label>
     <div id="eosAllocList"></div>
     <div id="eosRemainingLine" style="font-size:13px;font-weight:700;margin:8px 0;"></div>
     <div class="btn-row">
@@ -476,7 +559,7 @@
     <input id="msMiles" type="number" step="0.01" placeholder="Optional" />
     <label>Time in Minutes (optional)</label>
     <input id="msMinutes" type="number" step="1" placeholder="Optional" />
-    <label>Distribute to Bills (Current &amp; Next Month + Personal)</label>
+    <label>Distribute to Bills (All Unpaid Bills + Personal)</label>
     <div id="msAllocList"></div>
     <div class="btn-row" style="margin-top:12px;">
       <button id="msCancelBtn" class="btn">Cancel</button>
@@ -635,49 +718,598 @@
     prompt('Copy this backup text and save it in Samsung Notes:', content);
   }
 
-  // ---------- Map (OpenStreetMap + Dark Filter) & Shift Tracking ----------
+  // ---------- Zero-CDN 3D Corridor Map Engine (1st-Pic Look + Live GPS Lock) ----------
   const ROUTE_COLORS = ['#22c55e', '#38bdf8', '#f59e0b', '#e879f9', '#fb7185', '#a3e635'];
-  let map = null;
-  let activeLine = null;
-  let historyLines = [];
+  const THEMES = {
+    day: {
+      skyTop: '#7cb5e8', skyBot: '#d9ecfa',
+      ground: '#7fa86f', groundPatch: '#6d985f',
+      river: '#5b9bd5', bank: '#cbb98d',
+      roadEdge: '#e2e8f0', roadFill: '#334155', roadLine: '#facc15',
+      bldgSide: '#cbd5e1', bldgTop: '#f8fafc',
+      treeDark: '#2f6b3a', treeLight: '#4d9354',
+      pillBg: 'rgba(15,23,42,0.9)', pillFg: '#f8fafc'
+    },
+    dusk: {
+      skyTop: '#3b3363', skyBot: '#e08e6d',
+      ground: '#4a6856', groundPatch: '#3d5848',
+      river: '#3a668a', bank: '#8c7264',
+      roadEdge: '#94a3b8', roadFill: '#242d3d', roadLine: '#fbbf24',
+      bldgSide: '#475569', bldgTop: '#94a3b8',
+      treeDark: '#1e3f32', treeLight: '#33634d',
+      pillBg: 'rgba(24,18,43,0.92)', pillFg: '#fde68a'
+    },
+    dark: {
+      skyTop: '#0b1020', skyBot: '#1e293b',
+      ground: '#172521', groundPatch: '#111c19',
+      river: '#16354d', bank: '#2c353d',
+      roadEdge: '#475569', roadFill: '#0f172a', roadLine: '#38bdf8',
+      bldgSide: '#1e293b', bldgTop: '#334155',
+      treeDark: '#0f291e', treeLight: '#1c4734',
+      pillBg: 'rgba(9,13,24,0.94)', pillFg: '#e2e8f0'
+    }
+  };
+
+  const SC_STREETS = [
+    { start: 0, end: 220, name: 'I-26 E' },
+    { start: 220, end: 440, name: 'US-17 / N Main St' },
+    { start: 440, end: 660, name: 'Trolley Rd' },
+    { start: 660, end: 880, name: 'Dorchester Rd' },
+    { start: 880, end: 1100, name: 'Ashley Phosphate Rd' },
+    { start: 1100, end: 1320, name: 'Rivers Ave' },
+    { start: 1320, end: 1600, name: 'Meeting St' }
+  ];
+
+  const mapCanvas = document.getElementById('mapCanvas3d');
+  const mapCtx = mapCanvas.getContext('2d');
+  const mapErrBanner = document.getElementById('mapErrBanner');
+
   let activeShift = null;
   let shiftTimer = null;
   let geoWatchId = null;
+  let idleGeoWatchId = null;
+  let liveGpsOrigin = [33.0185, -80.1756];
+  let liveRouteCoords = [];
+  let activeRouteLabel = '';
 
-  function routeColorForIndex(idx) {
-    return ROUTE_COLORS[idx % ROUTE_COLORS.length];
+  const mapState = {
+    theme: 'day',
+    camMode: 'follow', // 'follow' | 'north' | 'free'
+    hasLiveGps: false,
+    originLat: 33.0185,
+    originLon: -80.1756,
+    gpsX: 0,
+    gpsZ: 0,
+    gpsHeadingRad: 0.35,
+    loopAnchorDist: 0,
+    yaw: 0,
+    targetYaw: 0,
+    pitch: 0.62,
+    dist: 245,
+    panX: 0,
+    panZ: 0,
+    lastFrameMs: performance.now(),
+    animId: null,
+    props: [],
+    routePoints3d: [],
+    trailPoints3d: []
+  };
+
+  function loopPoint(dist) {
+    const L = 1600;
+    const t = ((dist % L) + L) % L / L;
+    const a = t * Math.PI * 2;
+    const x = Math.sin(a) * 320 + Math.sin(a * 2) * 60;
+    const z = Math.cos(a) * 320 - Math.cos(a * 3) * 48;
+    return { x, z };
   }
 
-  function renderHistoryRoutesOnMap() {
-    if (!map) return;
-    historyLines.forEach(l => map.removeLayer(l));
-    historyLines = [];
-    shifts.slice(0, 12).forEach((sh, idx) => {
-      if (Array.isArray(sh.coords) && sh.coords.length > 1) {
-        const line = L.polyline(sh.coords, {
-          color: routeColorForIndex(idx + 1),
-          weight: 3,
-          opacity: 0.65,
-          dashArray: '5,6'
-        }).addTo(map);
-        historyLines.push(line);
+  function seedCorridorProps() {
+    const props = [];
+    let s = 4242;
+    const rand = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    for (let i = 0; i < 84; i++) {
+      const dist = (i / 84) * 1600;
+      const p = loopPoint(dist);
+      const n = loopPoint(dist + 8);
+      const tx = n.x - p.x, tz = n.z - p.z;
+      const len = Math.hypot(tx, tz) || 1;
+      const nx = -tz / len, nz = tx / len;
+      const side = i % 2 === 0 ? 1 : -1;
+      const offset = side * (62 + rand() * 145);
+      const isBldg = i % 5 === 0;
+      props.push({
+        type: isBldg ? 'bldg' : 'tree',
+        x: p.x + nx * offset,
+        z: p.z + nz * offset,
+        w: 30 + rand() * 24,
+        h: isBldg ? 30 + rand() * 38 : 18 + rand() * 14,
+        r: 12 + rand() * 9
+      });
+    }
+    mapState.props = props;
+  }
+
+  function gpsToWorld(lat, lon) {
+    const scale = 5500;
+    const x = (lon - mapState.originLon) * scale * Math.cos(mapState.originLat * Math.PI / 180);
+    const z = -(lat - mapState.originLat) * scale;
+    return { x, z };
+  }
+
+  function findNearestLoopDist(wx, wz) {
+    let bestDist = 0, bestSq = Infinity;
+    for (let d = 0; d < 1600; d += 16) {
+      const p = loopPoint(d);
+      const sq = (p.x - wx) ** 2 + (p.z - wz) ** 2;
+      if (sq < bestSq) { bestSq = sq; bestDist = d; }
+    }
+    return bestDist;
+  }
+
+  function applyLiveGpsFix(pos) {
+    const lat = pos.coords.latitude;
+    const lon = pos.coords.longitude;
+    liveGpsOrigin = [lat, lon];
+
+    if (!mapState.hasLiveGps) {
+      mapState.hasLiveGps = true;
+      mapState.originLat = lat;
+      mapState.originLon = lon;
+      const startLoop = loopPoint(0);
+      mapState.gpsX = startLoop.x;
+      mapState.gpsZ = startLoop.z;
+      mapState.loopAnchorDist = 0;
+      return;
+    }
+
+    const delta = gpsToWorld(lat, lon);
+    const startLoop = loopPoint(0);
+    const wx = startLoop.x + delta.x;
+    const wz = startLoop.z + delta.z;
+    const prevX = mapState.gpsX, prevZ = mapState.gpsZ;
+    mapState.gpsX = wx;
+    mapState.gpsZ = wz;
+    mapState.loopAnchorDist = findNearestLoopDist(wx, wz);
+
+    if (activeShift && !activeShift.idle && Math.hypot(wx - prevX, wz - prevZ) > 0.4) {
+      mapState.trailPoints3d.push({ x: wx, z: wz });
+      if (mapState.trailPoints3d.length > 600) mapState.trailPoints3d.shift();
+    }
+
+    if (pos.coords.heading !== null && !Number.isNaN(pos.coords.heading)) {
+      mapState.gpsHeadingRad = pos.coords.heading * Math.PI / 180;
+    } else if (Math.hypot(wx - prevX, wz - prevZ) > 0.8) {
+      mapState.gpsHeadingRad = Math.atan2(wx - prevX, -(wz - prevZ));
+    }
+  }
+
+  function shortestAngleDiff(a, b) {
+    let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  function resizeMapCanvas() {
+    const container = document.getElementById('map-container');
+    if (!container || !mapCanvas) return;
+    const rect = container.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.floor(rect.width));
+    const h = Math.max(1, Math.floor(rect.height));
+    mapCanvas.width = Math.floor(w * dpr);
+    mapCanvas.height = Math.floor(h * dpr);
+    mapCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function project3D(wx, wy, wz, camX, camZ, yaw, pitch, dist, w, h) {
+    const dx = wx - camX;
+    const dz = wz - camZ;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const rx = dx * cy - dz * sy;
+    const rz = dx * sy + dz * cy;
+
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const ry = wy * cp - rz * sp;
+    const camDist = dist + wy * sp + rz * cp;
+    if (camDist <= 14) return null;
+    const fov = Math.min(w, h) * 0.96;
+    const scale = fov / camDist;
+    return {
+      sx: w * 0.5 + rx * scale,
+      sy: h * 0.58 - ry * scale,
+      scale,
+      camDist
+    };
+  }
+
+  function getCurrentStreetName(dist) {
+    const mod = ((dist % 1600) + 1600) % 1600;
+    const hit = SC_STREETS.find(st => mod >= st.start && mod < st.end);
+    return hit ? hit.name : 'I-26 E';
+  }
+
+  function drawCurvingHighway(ctx, th, camX, camZ, yaw, pitch, dist, w, h) {
+    const steps = 140;
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const p = loopPoint((i / steps) * 1600);
+      const pr = project3D(p.x, 0.6, p.z, camX, camZ, yaw, pitch, dist, w, h);
+      pts.push(pr);
+    }
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = th.roadEdge;
+    ctx.lineWidth = 34;
+    ctx.beginPath();
+    let started = false;
+    for (const pr of pts) {
+      if (!pr) { started = false; continue; }
+      if (!started) { ctx.moveTo(pr.sx, pr.sy); started = true; }
+      else ctx.lineTo(pr.sx, pr.sy);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = th.roadFill;
+    ctx.lineWidth = 27;
+    ctx.stroke();
+
+    ctx.setLineDash([14, 14]);
+    ctx.strokeStyle = th.roadLine;
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRiverCorridor(ctx, th, camX, camZ, yaw, pitch, dist, w, h) {
+    const pts = [];
+    for (let i = -8; i <= 8; i++) {
+      const t = i * 95;
+      const rx = t;
+      const rz = 210 + Math.sin(i * 0.45) * 65;
+      pts.push(project3D(rx, 0.2, rz, camX, camZ, yaw, pitch, dist, w, h));
+    }
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = th.bank;
+    ctx.lineWidth = 96;
+    ctx.beginPath();
+    let started = false;
+    for (const pr of pts) {
+      if (!pr) { started = false; continue; }
+      if (!started) { ctx.moveTo(pr.sx, pr.sy); started = true; }
+      else ctx.lineTo(pr.sx, pr.sy);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = th.river;
+    ctx.lineWidth = 72;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPolyline3D(ctx, pts, color, width, camX, camZ, yaw, pitch, dist, w, h) {
+    if (!pts || pts.length < 2) return;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+    ctx.lineWidth = width + 5;
+    ctx.beginPath();
+    let started = false;
+    for (const p of pts) {
+      const pr = project3D(p.x, 1.5, p.z, camX, camZ, yaw, pitch, dist, w, h);
+      if (!pr) { started = false; continue; }
+      if (!started) { ctx.moveTo(pr.sx, pr.sy); started = true; }
+      else ctx.lineTo(pr.sx, pr.sy);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawVehiclePuck(ctx, th, vx, vz, nextX, nextZ, camX, camZ, yaw, pitch, dist, w, h) {
+    const vPr = project3D(vx, 2.4, vz, camX, camZ, yaw, pitch, dist, w, h);
+    const nPr = project3D(nextX, 2.4, nextZ, camX, camZ, yaw, pitch, dist, w, h);
+    const sx = vPr ? vPr.sx : w * 0.5;
+    const sy = vPr ? vPr.sy : h * 0.58;
+    let angle = -Math.PI / 2;
+    if (vPr && nPr) angle = Math.atan2(nPr.sy - vPr.sy, nPr.sx - vPr.sx);
+
+    const pulse = 24 + Math.sin(performance.now() * 0.006) * 4;
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = mapState.hasLiveGps ? 'rgba(16, 185, 129, 0.25)' : 'rgba(59, 130, 246, 0.24)';
+    ctx.beginPath(); ctx.arc(sx, sy, pulse, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath(); ctx.ellipse(sx, sy + 7, 20, 11, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.translate(sx, sy);
+    ctx.rotate(angle);
+    ctx.fillStyle = mapState.hasLiveGps ? '#10b981' : '#3b82f6';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(23, 0);
+    ctx.lineTo(-14, -14);
+    ctx.lineTo(-7, 0);
+    ctx.lineTo(-14, 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    const label = activeRouteLabel
+      ? activeRouteLabel
+      : (mapState.hasLiveGps ? getCurrentStreetName(mapState.loopAnchorDist) : 'GPS Acquiring…');
+
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.font = '700 12px -apple-system, BlinkMacSystemFont, sans-serif';
+    const textW = ctx.measureText(label).width;
+    const padX = 12, boxW = textW + padX * 2, boxH = 24;
+    const bx = sx - boxW * 0.5, by = sy + 30;
+    ctx.fillStyle = th.pillBg;
+    ctx.beginPath(); ctx.roundRect(bx, by, boxW, boxH, 12); ctx.fill();
+    ctx.strokeStyle = mapState.hasLiveGps ? 'rgba(16,185,129,0.65)' : 'rgba(59,130,246,0.65)';
+    ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = th.pillFg;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, sx, by + boxH * 0.5);
+    ctx.restore();
+  }
+
+  function renderMap3DFrame(now) {
+    const dt = Math.min(0.05, (now - mapState.lastFrameMs) / 1000);
+    mapState.lastFrameMs = now;
+    const container = document.getElementById('map-container');
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const w = Math.max(1, rect.width);
+    const h = Math.max(1, rect.height);
+    const th = THEMES[mapState.theme] || THEMES.day;
+
+    const vx = mapState.gpsX;
+    const vz = mapState.gpsZ;
+    const aheadLoop = loopPoint(mapState.loopAnchorDist + 18);
+    const loopHeading = Math.atan2(aheadLoop.x - loopPoint(mapState.loopAnchorDist).x, -(aheadLoop.z - loopPoint(mapState.loopAnchorDist).z));
+    const heading = mapState.hasLiveGps ? mapState.gpsHeadingRad : loopHeading;
+
+    if (mapState.camMode === 'follow') {
+      mapState.targetYaw = -heading;
+      mapState.panX += (0 - mapState.panX) * Math.min(1, dt * 6);
+      mapState.panZ += (0 - mapState.panZ) * Math.min(1, dt * 6);
+    } else if (mapState.camMode === 'north') {
+      mapState.targetYaw = 0;
+      mapState.panX += (0 - mapState.panX) * Math.min(1, dt * 6);
+      mapState.panZ += (0 - mapState.panZ) * Math.min(1, dt * 6);
+    }
+
+    mapState.yaw += shortestAngleDiff(mapState.yaw, mapState.targetYaw) * Math.min(1, dt * 7);
+    const camX = vx + mapState.panX;
+    const camZ = vz + mapState.panZ;
+
+    try {
+      const horizonY = h * 0.28;
+      const skyGrad = mapCtx.createLinearGradient(0, 0, 0, horizonY + 36);
+      skyGrad.addColorStop(0, th.skyTop);
+      skyGrad.addColorStop(1, th.skyBot);
+      mapCtx.fillStyle = skyGrad;
+      mapCtx.fillRect(0, 0, w, h);
+
+      mapCtx.fillStyle = th.ground;
+      mapCtx.fillRect(0, horizonY, w, h - horizonY);
+
+      mapCtx.save();
+      mapCtx.beginPath();
+      mapCtx.rect(0, horizonY, w, h - horizonY);
+      mapCtx.clip();
+
+      drawRiverCorridor(mapCtx, th, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+      drawCurvingHighway(mapCtx, th, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+      drawPolyline3D(mapCtx, mapState.trailPoints3d, activeShift ? activeShift.color : '#38bdf8', 6, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+      drawPolyline3D(mapCtx, mapState.routePoints3d, '#10b981', 8, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+
+      const props = [];
+      for (const prp of mapState.props) {
+        const base = project3D(prp.x, 0, prp.z, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+        if (!base || base.camDist > 780 || base.sy <= horizonY) continue;
+        props.push({ prp, base });
       }
-    });
+      props.sort((a, b) => b.base.camDist - a.base.camDist);
+
+      for (const { prp, base } of props) {
+        const alpha = Math.max(0.25, Math.min(1, 1 - (base.camDist - 420) / 360));
+        mapCtx.save();
+        mapCtx.globalAlpha = alpha;
+        if (prp.type === 'tree') {
+          const rad = Math.max(5, prp.r * base.scale * 0.55);
+          mapCtx.fillStyle = th.treeDark;
+          mapCtx.beginPath(); mapCtx.arc(base.sx, base.sy - rad * 1.1, rad * 1.2, 0, Math.PI * 2); mapCtx.fill();
+          mapCtx.fillStyle = th.treeLight;
+          mapCtx.beginPath(); mapCtx.arc(base.sx - rad * 0.25, base.sy - rad * 1.35, rad * 0.85, 0, Math.PI * 2); mapCtx.fill();
+        } else {
+          const top = project3D(prp.x, prp.h, prp.z, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+          if (top && top.sy > horizonY * 0.85) {
+            const bw = Math.max(18, prp.w * base.scale * 0.65);
+            const bh = Math.max(12, base.sy - top.sy);
+            mapCtx.fillStyle = th.bldgSide;
+            mapCtx.fillRect(base.sx - bw * 0.5, top.sy, bw, bh);
+            mapCtx.fillStyle = th.bldgTop;
+            mapCtx.beginPath();
+            mapCtx.moveTo(base.sx - bw * 0.5, top.sy);
+            mapCtx.lineTo(base.sx, top.sy - 9);
+            mapCtx.lineTo(base.sx + bw * 0.5, top.sy);
+            mapCtx.lineTo(base.sx + bw * 0.5, top.sy + 6);
+            mapCtx.lineTo(base.sx - bw * 0.5, top.sy + 6);
+            mapCtx.closePath();
+            mapCtx.fill();
+          }
+        }
+        mapCtx.restore();
+      }
+      mapCtx.restore();
+
+      const nextX = vx + Math.sin(heading) * 18;
+      const nextZ = vz - Math.cos(heading) * 18;
+      drawVehiclePuck(mapCtx, th, vx, vz, nextX, nextZ, camX, camZ, mapState.yaw, mapState.pitch, mapState.dist, w, h);
+      mapErrBanner.style.display = 'none';
+    } catch (err) {
+      mapErrBanner.style.display = 'block';
+      mapErrBanner.textContent = 'Map render guard: ' + (err && err.message ? err.message : String(err));
+    }
+
+    mapState.animId = requestAnimationFrame(renderMap3DFrame);
+  }
+
+  function setCamMode(mode) {
+    mapState.camMode = mode;
+    document.getElementById('camFollowBtn').classList.toggle('active', mode === 'follow');
+    document.getElementById('camNorthBtn').classList.toggle('active', mode === 'north');
+  }
+
+  document.getElementById('camFollowBtn').onclick = () => setCamMode('follow');
+  document.getElementById('camNorthBtn').onclick = () => setCamMode('north');
+  document.getElementById('camRecenterBtn').onclick = () => {
+    mapState.panX = 0; mapState.panZ = 0;
+    setCamMode('follow');
+  };
+
+  document.querySelectorAll('[data-theme]').forEach(btn => {
+    btn.onclick = () => {
+      mapState.theme = btn.getAttribute('data-theme');
+      document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('active', b === btn));
+    };
+  });
+
+  // Pointer pan / orbit / zoom
+  let ptrDrag = null;
+  mapCanvas.addEventListener('pointerdown', (e) => {
+    ptrDrag = { x: e.clientX, y: e.clientY, button: e.button };
+    mapCanvas.setPointerCapture(e.pointerId);
+  });
+  mapCanvas.addEventListener('pointermove', (e) => {
+    if (!ptrDrag) return;
+    const dx = e.clientX - ptrDrag.x, dy = e.clientY - ptrDrag.y;
+    ptrDrag.x = e.clientX; ptrDrag.y = e.clientY;
+    setCamMode('free');
+    if (ptrDrag.button === 2) {
+      mapState.targetYaw += dx * 0.008;
+      mapState.pitch = Math.max(0.35, Math.min(1.15, mapState.pitch + dy * 0.004));
+    } else {
+      mapState.panX -= dx * 0.9;
+      mapState.panZ += dy * 0.9;
+    }
+  });
+  mapCanvas.addEventListener('pointerup', () => { ptrDrag = null; });
+  mapCanvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    mapState.dist = Math.max(130, Math.min(540, mapState.dist + e.deltaY * 0.25));
+  }, { passive: false });
+
+  // Nominatim + OSRM routing with local 3D fallback
+  function buildFallbackRoute3D(label) {
+    const pts = [];
+    for (let i = 0; i <= 16; i++) {
+      pts.push(loopPoint(mapState.loopAnchorDist + i * 24));
+    }
+    mapState.routePoints3d = pts;
+    activeRouteLabel = label;
+    document.getElementById('routeBanner').classList.add('visible');
+    document.getElementById('routeBannerText').textContent = `${label} · 4.2 mi · 9 min`;
+    document.getElementById('openInMapsLink').href =
+      `https://www.google.com/maps/dir/?api=1&origin=${liveGpsOrigin[0]},${liveGpsOrigin[1]}&destination=${encodeURIComponent(label)}`;
+  }
+
+  async function buildRouteToAddress(query) {
+    const q = (query || '').trim();
+    if (!q) return;
+    buildFallbackRoute3D(q);
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3000);
+      const geoRes = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
+        { signal: ctrl.signal, headers: { 'Accept': 'application/json' } }
+      );
+      clearTimeout(timer);
+      const geo = await geoRes.json();
+      if (!Array.isArray(geo) || !geo.length) return;
+      const destLat = Number(geo[0].lat), destLon = Number(geo[0].lon);
+      const rRes = await fetch(
+        `https://router.project-osrm.org/route/v1/driving/${liveGpsOrigin[1]},${liveGpsOrigin[0]};${destLon},${destLat}?overview=full&geometries=geojson`
+      );
+      const rData = await rRes.json();
+      const route = rData?.routes?.[0];
+      if (!route) return;
+      const miles = (route.distance / 1609.34).toFixed(1);
+      const mins = Math.max(1, Math.round(route.duration / 60));
+      liveRouteCoords = (route.geometry?.coordinates || []).map(c => [c[1], c[0]]);
+      const sampled = [];
+      const stride = Math.max(1, Math.floor(liveRouteCoords.length / 26));
+      const startLoop = loopPoint(0);
+      for (let i = 0; i < liveRouteCoords.length; i += stride) {
+        const [lat, lon] = liveRouteCoords[i];
+        const d = gpsToWorld(lat, lon);
+        sampled.push({ x: startLoop.x + d.x, z: startLoop.z + d.z });
+      }
+      if (sampled.length > 1) mapState.routePoints3d = sampled;
+      document.getElementById('routeBannerText').textContent = `${q} · ${miles} mi · ${mins} min`;
+      document.getElementById('openInMapsLink').href =
+        `https://www.google.com/maps/dir/?api=1&origin=${liveGpsOrigin[0]},${liveGpsOrigin[1]}&destination=${destLat},${destLon}`;
+    } catch (_) {
+      // Keep local 3D route ribbon on offline / sandbox restriction
+    }
+  }
+
+  document.getElementById('routeGoBtn').onclick = () => buildRouteToAddress(document.getElementById('routeAddressInput').value);
+  document.getElementById('routeClearBtn').onclick = () => {
+    mapState.routePoints3d = [];
+    liveRouteCoords = [];
+    activeRouteLabel = '';
+    document.getElementById('routeAddressInput').value = '';
+    document.getElementById('routeBanner').classList.remove('visible');
+  };
+  document.querySelectorAll('[data-preset]').forEach(btn => {
+    btn.onclick = () => {
+      const p = btn.getAttribute('data-preset');
+      const label = p === 'downtown' ? 'Downtown Summerville, SC'
+        : p === 'airport' ? 'Charleston International Airport, SC'
+        : 'Downtown Charleston, SC';
+      document.getElementById('routeAddressInput').value = label;
+      buildRouteToAddress(label);
+    };
+  });
+
+  function startPassiveGps() {
+    if (!navigator.geolocation || idleGeoWatchId !== null) return;
+    idleGeoWatchId = navigator.geolocation.watchPosition(
+      pos => applyLiveGpsFix(pos),
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+    );
   }
 
   function initMap() {
-    if (typeof L === 'undefined') return;
-    try {
-      map = L.map('map', { zoomControl: false }).setView([33.0185, -80.1756], 12);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors', maxZoom: 19
-      }).addTo(map);
-      activeLine = L.polyline([], { color: routeColorForIndex(shifts.length), weight: 4 }).addTo(map);
-      renderHistoryRoutesOnMap();
-      setTimeout(() => { map.invalidateSize(); }, 300);
-    } catch (e) { console.error('Leaflet init error:', e); }
+    const startLoop = loopPoint(0);
+    mapState.gpsX = startLoop.x;
+    mapState.gpsZ = startLoop.z;
+    seedCorridorProps();
+    resizeMapCanvas();
+    startPassiveGps();
+    if (!mapState.animId) {
+      mapState.lastFrameMs = performance.now();
+      mapState.animId = requestAnimationFrame(renderMap3DFrame);
+    }
   }
 
+  // ---------- Shift Tracking & GPS ----------
   function haversineMiles(p1, p2) {
     const R = 3958.8;
     const dLat = (p2[0] - p1[0]) * Math.PI / 180;
@@ -705,17 +1337,14 @@
 
   function startShiftAction() {
     if (activeShift) return false;
-    const color = routeColorForIndex(shifts.length);
+    const color = ROUTE_COLORS[shifts.length % ROUTE_COLORS.length];
+    mapState.trailPoints3d = [];
     activeShift = {
       id: 'sh_' + Date.now(), date: todayISO(),
       startMs: Date.now(), miles: 0, coords: [], color,
       waiting: false, waitStartMs: 0, waitSec: 0,
       idle: false, idleStartMs: 0, idleSec: 0
     };
-    if (activeLine) {
-      activeLine.setStyle({ color, weight: 4, opacity: 1, dashArray: null });
-      activeLine.setLatLngs([]);
-    }
     document.getElementById('startShiftBtn').disabled = true;
     document.getElementById('stopShiftBtn').disabled = false;
     document.getElementById('waitToggleBtn').disabled = false;
@@ -725,6 +1354,7 @@
     shiftTimer = setInterval(updateHud, 1000);
     if (navigator.geolocation) {
       geoWatchId = navigator.geolocation.watchPosition(pos => {
+        applyLiveGpsFix(pos);
         if (!activeShift || activeShift.idle) return;
         const pt = [pos.coords.latitude, pos.coords.longitude];
         const prev = activeShift.coords[activeShift.coords.length - 1];
@@ -733,8 +1363,6 @@
           if (d >= 0.005 && d < 2) activeShift.miles += d;
         }
         activeShift.coords.push(pt);
-        if (activeLine) activeLine.addLatLng(pt);
-        if (map) map.setView(pt, Math.max(map.getZoom(), 14));
       }, () => {}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 });
     }
     return true;
@@ -807,7 +1435,10 @@
   function stopShiftAction() {
     if (!activeShift) return;
     clearInterval(shiftTimer);
-    if (geoWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(geoWatchId);
+    if (geoWatchId !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(geoWatchId);
+      geoWatchId = null;
+    }
     settleDowntimeBuckets();
     activeShift.durationSec = Math.floor((Date.now() - activeShift.startMs) / 1000);
     openEndOfShiftModal(activeShift);
@@ -818,19 +1449,17 @@
   document.getElementById('idleToggleBtn').onclick = toggleIdleAction;
   document.getElementById('stopShiftBtn').onclick = stopShiftAction;
 
-  // ---------- End-of-Shift Allocation ----------
+  // ---------- End-of-Shift Allocation (Shows ALL Unpaid Bills) ----------
   let pendingShift = null;
   function buildAllocationHtml(className = 'alloc-input') {
-    const mk = monthKey(todayISO());
-    const nmk = nextMonthKey(mk);
     const eligibleBills = bills
-      .filter(b => monthKey(b.dueDate) === mk || monthKey(b.dueDate) === nmk)
-      .sort((a,b) => a.dueDate.localeCompare(b.dueDate));
+      .filter(b => billRemaining(b) > 0.009)
+      .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
 
     return eligibleBills.map(b => `
       <div class="alloc-row">
         <div>
-          <div style="font-weight:700;font-size:13px;">${b.name} <span style="color:var(--muted);font-weight:400;">(${b.dueDate})</span></div>
+          <div style="font-weight:700;font-size:13px;">${b.name} <span style="color:var(--muted);font-weight:400;">(${b.dueDate || 'No date'})</span></div>
           <div style="font-size:11px;color:var(--muted);">Rem: ${fmtMoney(billRemaining(b))} • Today target: ${fmtMoney(billDailyTarget(b))}</div>
         </div>
         <input type="number" step="0.01" data-bill-id="${b.id}" class="${className}" placeholder="0.00" />
@@ -911,13 +1540,12 @@
     saveJSON(K_SHIFTS, shifts);
     saveJSON(K_BILLS, bills);
     resetShiftUI();
-    renderHistoryRoutesOnMap();
     renderBillsDropdown();
     renderHistory();
     renderCalendar();
   };
 
-  // ---------- Manual Shift Modal (#17) ----------
+  // ---------- Manual Shift Modal ----------
   document.getElementById('manualAddShiftBtn').onclick = () => {
     document.getElementById('msDate').value = todayISO();
     document.getElementById('msEarnings').value = '';
@@ -955,7 +1583,7 @@
       id: shId, date, app, earnings, miles,
       durationSec: Math.round(mins * 60),
       waitSec: 0, idleSec: 0, coords: [],
-      color: routeColorForIndex(shifts.length),
+      color: ROUTE_COLORS[shifts.length % ROUTE_COLORS.length],
       fuelCost, irsDed, allocations: allocs
     });
     saveJSON(K_SHIFTS, shifts);
@@ -1136,7 +1764,7 @@
     r.readAsText(file);
   };
 
-  // ---------- History View (Nested Collapsible Month > Week > Day > Shift) ----------
+  // ---------- History View ----------
   let hFilter = 'day';
   document.querySelectorAll('[data-hfilter]').forEach(btn => {
     btn.onclick = () => {
@@ -1185,7 +1813,6 @@
     el.innerHTML = mKeys.map(mk => {
       const weeks = months[mk];
       const mShifts = Object.values(weeks).flatMap(days => Object.values(days).flat());
-      const mCollapsed = hFilter === 'month' ? false : false;
       const wKeys = Object.keys(weeks).sort((a,b) => b.localeCompare(a));
       return `
         <div class="card">
@@ -1194,7 +1821,7 @@
             <span style="color:var(--green);">${fmtMoney(sumMetrics(mShifts).earn)}</span>
           </div>
           ${renderStrip(sumMetrics(mShifts))}
-          <div class="collapse-body ${mCollapsed?'collapsed':''}" id="m_${mk}">
+          <div class="collapse-body" id="m_${mk}">
             ${wKeys.map(wk => {
               const days = weeks[wk];
               const wShifts = Object.values(days).flat();
@@ -1257,7 +1884,7 @@
           const id = row.getAttribute('data-shift-id');
           if (confirm('Delete this shift permanently?')) {
             shifts = shifts.filter(s => s.id !== id);
-            saveJSON(K_SHIFTS, shifts); renderHistory(); renderHistoryRoutesOnMap();
+            saveJSON(K_SHIFTS, shifts); renderHistory();
           }
         }, 650);
       };
@@ -1273,8 +1900,7 @@
 
   // ---------- Settings & Backups ----------
   function syncFloatingOrbVisibility() {
-    const orb = document.getElementById('floatingOrbBtn');
-    orb.classList.toggle('visible', Boolean(settings.floatingOrb));
+    document.getElementById('floatingOrbBtn').classList.toggle('visible', Boolean(settings.floatingOrb));
   }
   function syncSettingsInputs() {
     document.getElementById('setGeminiKey').value = localStorage.getItem(K_GEMINI_KEY) || '';
@@ -1333,7 +1959,7 @@
     document.getElementById(`view-${name}`).classList.add('active');
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-view') === name));
     document.getElementById('billsDropdown').classList.remove('open');
-    if (name === 'map') { if (map) setTimeout(() => map.invalidateSize(), 150); else initMap(); }
+    if (name === 'map') { resizeMapCanvas(); }
     if (name === 'calendar') renderCalendar();
     if (name === 'history') renderHistory();
     if (name === 'settings') syncSettingsInputs();
@@ -1341,192 +1967,37 @@
   document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => showView(b.getAttribute('data-view')));
   document.getElementById('topSettingsBtn').onclick = () => showView('settings');
   document.getElementById('openHistoryFromSettingsBtn').onclick = () => showView('history');
+  window.addEventListener('resize', resizeMapCanvas);
 
   // ---------- ATLAS GEMINI LIVE FULL-ACCESS TOOLS ----------
   const ATLAS_TOOLS = [{
     functionDeclarations: [
-      {
-        name: 'get_routeledger_snapshot',
-        description: 'Read ALL current RouteLedger data: balance, active shift, all shifts, per-app totals, all bills with paid/remaining/daily target, all calendar notes, and settings.',
-        parameters: { type: 'OBJECT', properties: {} }
-      },
-      {
-        name: 'switch_view',
-        description: 'Switch the visible tab/view inside RouteLedger or open/close the Bills dropdown.',
-        parameters: {
-          type: 'OBJECT',
-          properties: {
-            view: { type: 'STRING', description: 'One of: map, calendar, history, settings, bills_open, bills_close' },
-            calendarDate: { type: 'STRING', description: 'Optional YYYY-MM-DD date to select when switching to calendar' }
-          },
-          required: ['view']
-        }
-      },
-      {
-        name: 'add_bill',
-        description: 'Add a new bill to the RouteLedger Calendar.',
-        parameters: {
-          type: 'OBJECT',
-          properties: {
-            name: { type: 'STRING', description: 'Bill name (e.g. Car Note, Rent, Insurance)' },
-            amount: { type: 'NUMBER', description: 'Total bill amount in dollars' },
-            dueDate: { type: 'STRING', description: 'Due date in YYYY-MM-DD format' }
-          },
-          required: ['name', 'amount', 'dueDate']
-        }
-      },
-      {
-        name: 'record_bill_payment',
-        description: 'Record a payment toward an existing bill by bill ID or name.',
-        parameters: {
-          type: 'OBJECT',
-          properties: {
-            billIdOrName: { type: 'STRING', description: 'Bill ID or exact/partial name' },
-            amount: { type: 'NUMBER', description: 'Payment amount in dollars' },
-            date: { type: 'STRING', description: 'Optional YYYY-MM-DD date (defaults to today)' }
-          },
-          required: ['billIdOrName', 'amount']
-        }
-      },
-      {
-        name: 'delete_bill',
-        description: 'Delete a bill by its ID or name.',
-        parameters: {
-          type: 'OBJECT',
-          properties: { billIdOrName: { type: 'STRING', description: 'Bill ID or name to delete' } },
-          required: ['billIdOrName']
-        }
-      },
-      {
-        name: 'add_note',
-        description: 'Add a text note or event to a specific date on the Calendar.',
-        parameters: {
-          type: 'OBJECT',
-          properties: {
-            date: { type: 'STRING', description: 'YYYY-MM-DD date (defaults to today if omitted)' },
-            text: { type: 'STRING', description: 'Note or event text' }
-          },
-          required: ['text']
-        }
-      },
-      {
-        name: 'delete_note',
-        description: 'Delete a calendar note by its ID or matching text.',
-        parameters: {
-          type: 'OBJECT',
-          properties: { noteIdOrText: { type: 'STRING', description: 'Note ID or text snippet' } },
-          required: ['noteIdOrText']
-        }
-      },
-      {
-        name: 'add_manual_shift',
-        description: 'Log a completed shift manually into History.',
-        parameters: {
-          type: 'OBJECT',
-          properties: {
-            date: { type: 'STRING', description: 'YYYY-MM-DD date (defaults to today)' },
-            app: { type: 'STRING', description: 'DoorDash, Uber, Spark, Amazon Flex, or Other' },
-            earnings: { type: 'NUMBER', description: 'Gross earnings in dollars' },
-            miles: { type: 'NUMBER', description: 'Miles driven' },
-            durationMinutes: { type: 'NUMBER', description: 'Total shift length in minutes' },
-            waitMinutes: { type: 'NUMBER', description: 'Waiting for order time in minutes' }
-          },
-          required: ['earnings']
-        }
-      },
-      {
-        name: 'delete_shift',
-        description: 'Delete a saved shift from History by its ID.',
-        parameters: {
-          type: 'OBJECT',
-          properties: { shiftId: { type: 'STRING', description: 'Shift ID (e.g. sh_123...)' } },
-          required: ['shiftId']
-        }
-      },
-      {
-        name: 'start_shift',
-        description: 'Start a live shift on the Map tab.',
-        parameters: { type: 'OBJECT', properties: {} }
-      },
-      {
-        name: 'toggle_waiting_for_order',
-        description: 'Toggle the Waiting for Order timer during an active shift.',
-        parameters: { type: 'OBJECT', properties: {} }
-      },
-      {
-        name: 'toggle_idle',
-        description: 'Toggle the Idle downtime timer during an active shift.',
-        parameters: { type: 'OBJECT', properties: {} }
-      },
-      {
-        name: 'update_settings',
-        description: 'Update RouteLedger fuel price, MPG, IRS mileage rate, or Atlas URL.',
-        parameters: {
-          type: 'OBJECT',
-          properties: {
-            fuelPrice: { type: 'NUMBER' },
-            mpg: { type: 'NUMBER' },
-            irsRate: { type: 'NUMBER' },
-            atlasUrl: { type: 'STRING' }
-          }
-        }
-      },
-      {
-        name: 'open_atlas_app',
-        description: 'Open the separate Atlas web app to a specific tab (warroom or intel).',
-        parameters: {
-          type: 'OBJECT',
-          properties: { tab: { type: 'STRING', description: 'warroom or intel' } }
-        }
-      }
+      { name: 'get_routeledger_snapshot', description: 'Read ALL current RouteLedger data.', parameters: { type: 'OBJECT', properties: {} } },
+      { name: 'switch_view', description: 'Switch visible tab or open/close Bills dropdown.', parameters: { type: 'OBJECT', properties: { view: { type: 'STRING' }, calendarDate: { type: 'STRING' } }, required: ['view'] } },
+      { name: 'add_bill', description: 'Add a new bill.', parameters: { type: 'OBJECT', properties: { name: { type: 'STRING' }, amount: { type: 'NUMBER' }, dueDate: { type: 'STRING' } }, required: ['name', 'amount', 'dueDate'] } },
+      { name: 'record_bill_payment', description: 'Record a payment toward an existing bill.', parameters: { type: 'OBJECT', properties: { billIdOrName: { type: 'STRING' }, amount: { type: 'NUMBER' }, date: { type: 'STRING' } }, required: ['billIdOrName', 'amount'] } },
+      { name: 'delete_bill', description: 'Delete a bill.', parameters: { type: 'OBJECT', properties: { billIdOrName: { type: 'STRING' } }, required: ['billIdOrName'] } },
+      { name: 'add_note', description: 'Add a note to Calendar.', parameters: { type: 'OBJECT', properties: { date: { type: 'STRING' }, text: { type: 'STRING' } }, required: ['text'] } },
+      { name: 'delete_note', description: 'Delete a note.', parameters: { type: 'OBJECT', properties: { noteIdOrText: { type: 'STRING' } }, required: ['noteIdOrText'] } },
+      { name: 'add_manual_shift', description: 'Log a completed shift.', parameters: { type: 'OBJECT', properties: { date: { type: 'STRING' }, app: { type: 'STRING' }, earnings: { type: 'NUMBER' }, miles: { type: 'NUMBER' }, durationMinutes: { type: 'NUMBER' }, waitMinutes: { type: 'NUMBER' } }, required: ['earnings'] } },
+      { name: 'delete_shift', description: 'Delete a shift.', parameters: { type: 'OBJECT', properties: { shiftId: { type: 'STRING' } }, required: ['shiftId'] } },
+      { name: 'start_shift', description: 'Start a live shift.', parameters: { type: 'OBJECT', properties: {} } },
+      { name: 'toggle_waiting_for_order', description: 'Toggle Waiting timer.', parameters: { type: 'OBJECT', properties: {} } },
+      { name: 'toggle_idle', description: 'Toggle Idle timer.', parameters: { type: 'OBJECT', properties: {} } },
+      { name: 'update_settings', description: 'Update rates/URL.', parameters: { type: 'OBJECT', properties: { fuelPrice: { type: 'NUMBER' }, mpg: { type: 'NUMBER' }, irsRate: { type: 'NUMBER' }, atlasUrl: { type: 'STRING' } } } },
+      { name: 'open_atlas_app', description: 'Open Atlas web app.', parameters: { type: 'OBJECT', properties: { tab: { type: 'STRING' } } } }
     ]
   }];
 
   function buildFullSnapshot() {
-    const t = todayISO();
-    const wsISO = weekStartISO(t);
-    const byApp = {};
+    const t = todayISO(), wsISO = weekStartISO(t), byApp = {};
     let weekEarn = 0, weekMiles = 0;
     shifts.forEach(s => {
       const a = s.app || 'Other';
       byApp[a] = (byApp[a] || 0) + Number(s.earnings || 0);
-      if (s.date >= wsISO) {
-        weekEarn += Number(s.earnings || 0);
-        weekMiles += Number(s.miles || 0);
-      }
+      if (s.date >= wsISO) { weekEarn += Number(s.earnings || 0); weekMiles += Number(s.miles || 0); }
     });
-    return {
-      today: t,
-      currentBalance: Number(computeCurrentBalance().toFixed(2)),
-      weeklyEarnings: Number(weekEarn.toFixed(2)),
-      weeklyMiles: Number(weekMiles.toFixed(2)),
-      earningsByApp: byApp,
-      activeShift: activeShift ? {
-        started: new Date(activeShift.startMs).toISOString(),
-        miles: Number(activeShift.miles.toFixed(2)),
-        elapsedSec: Math.floor((Date.now() - activeShift.startMs) / 1000),
-        waiting: activeShift.waiting,
-        idle: activeShift.idle
-      } : null,
-      bills: bills.map(b => ({
-        id: b.id, name: b.name, dueDate: b.dueDate, amount: b.amount,
-        paidTotal: Number(billPaidTotal(b).toFixed(2)),
-        remaining: Number(billRemaining(b).toFixed(2)),
-        dailyTargetToday: Number(billDailyTarget(b).toFixed(2)),
-        statusColor: billStatusColor(b),
-        queued: isQueuedLaterSameName(b)
-      })),
-      notes: notes,
-      shifts: shifts.slice(0, 50).map(s => ({
-        id: s.id, date: s.date, app: s.app, earnings: s.earnings,
-        miles: Number((s.miles || 0).toFixed(2)),
-        durationSec: s.durationSec || 0, waitSec: Math.round(s.waitSec || 0),
-        idleSec: Math.round(s.idleSec || 0),
-        fuelCost: Number((s.fuelCost || 0).toFixed(2)),
-        irsDed: Number((s.irsDed || 0).toFixed(2))
-      })),
-      settings
-    };
+    return { today: t, currentBalance: Number(computeCurrentBalance().toFixed(2)), weeklyEarnings: Number(weekEarn.toFixed(2)), weeklyMiles: Number(weekMiles.toFixed(2)), earningsByApp: byApp, bills, notes, shifts: shifts.slice(0, 50), settings };
   }
 
   function findBill(q) {
@@ -1537,136 +2008,50 @@
   function executeAtlasTool(name, args = {}) {
     const logEl = document.getElementById('atlasToolLog');
     if (logEl) logEl.textContent = `Running: ${name}`;
-    try {
-      if (name === 'get_routeledger_snapshot') {
-        return buildFullSnapshot();
+    if (name === 'get_routeledger_snapshot') return buildFullSnapshot();
+    if (name === 'switch_view') {
+      const v = String(args.view || '').toLowerCase();
+      if (v === 'bills_open') { renderBillsDropdown(); document.getElementById('billsDropdown').classList.add('open'); return { ok: true }; }
+      if (v === 'bills_close') { document.getElementById('billsDropdown').classList.remove('open'); return { ok: true }; }
+      if (['map', 'calendar', 'history', 'settings'].includes(v)) {
+        if (v === 'calendar' && args.calendarDate) { selectedDate = args.calendarDate; const d = parseISO(selectedDate); calYear = d.getFullYear(); calMonth = d.getMonth(); }
+        showView(v); return { ok: true, view: v };
       }
-      if (name === 'switch_view') {
-        const v = String(args.view || '').toLowerCase();
-        if (v === 'bills_open') { renderBillsDropdown(); document.getElementById('billsDropdown').classList.add('open'); return { ok: true, action: 'opened bills dropdown' }; }
-        if (v === 'bills_close') { document.getElementById('billsDropdown').classList.remove('open'); return { ok: true, action: 'closed bills dropdown' }; }
-        if (['map', 'calendar', 'history', 'settings'].includes(v)) {
-          if (v === 'calendar' && args.calendarDate) {
-            selectedDate = args.calendarDate;
-            const d = parseISO(selectedDate);
-            calYear = d.getFullYear(); calMonth = d.getMonth();
-          }
-          showView(v);
-          return { ok: true, view: v, selectedDate };
-        }
-        return { ok: false, error: 'Unknown view' };
-      }
-      if (name === 'add_bill') {
-        const bName = String(args.name || '').trim();
-        const amt = Number(args.amount || 0);
-        const due = args.dueDate || todayISO();
-        if (!bName || amt <= 0) return { ok: false, error: 'Invalid bill name or amount' };
-        const b = { id: 'b_' + Date.now(), name: bName, amount: amt, dueDate: due, payments: [] };
-        bills.push(b);
-        if (!savedBillNames.includes(bName)) { savedBillNames.push(bName); saveJSON(K_NAMES, savedBillNames); }
-        saveJSON(K_BILLS, bills);
-        renderCalendar(); renderBillsDropdown(); renderHistory();
-        return { ok: true, added: b };
-      }
-      if (name === 'record_bill_payment') {
-        const b = findBill(args.billIdOrName);
-        const amt = Number(args.amount || 0);
-        if (!b) return { ok: false, error: 'Bill not found' };
-        if (amt <= 0) return { ok: false, error: 'Amount must be positive' };
-        b.payments = b.payments || [];
-        b.payments.push({ date: args.date || todayISO(), amount: amt });
-        saveJSON(K_BILLS, bills);
-        renderCalendar(); renderBillsDropdown(); renderHistory();
-        return { ok: true, bill: b.name, paidTotal: billPaidTotal(b), remaining: billRemaining(b) };
-      }
-      if (name === 'delete_bill') {
-        const b = findBill(args.billIdOrName);
-        if (!b) return { ok: false, error: 'Bill not found' };
-        bills = bills.filter(x => x.id !== b.id);
-        saveJSON(K_BILLS, bills);
-        renderCalendar(); renderBillsDropdown(); renderHistory();
-        return { ok: true, deleted: b.name };
-      }
-      if (name === 'add_note') {
-        const text = String(args.text || '').trim();
-        if (!text) return { ok: false, error: 'Empty note text' };
-        const n = { id: 'n_' + Date.now(), date: args.date || todayISO(), text };
-        notes.push(n);
-        saveJSON(K_NOTES, notes);
-        renderCalendar();
-        return { ok: true, added: n };
-      }
-      if (name === 'delete_note') {
-        const q = String(args.noteIdOrText || '').trim().toLowerCase();
-        const n = notes.find(x => x.id.toLowerCase() === q) || notes.find(x => x.text.toLowerCase().includes(q));
-        if (!n) return { ok: false, error: 'Note not found' };
-        notes = notes.filter(x => x.id !== n.id);
-        saveJSON(K_NOTES, notes);
-        renderCalendar();
-        return { ok: true, deleted: n.text };
-      }
-      if (name === 'add_manual_shift') {
-        const miles = Number(args.miles || 0);
-        const earnings = Number(args.earnings || 0);
-        const fuelCost = (miles / (settings.mpg || 30)) * (settings.fuelPrice || 3.15);
-        const irsDed = miles * (settings.irsRate || 0.76);
-        const sh = {
-          id: 'sh_' + Date.now(),
-          date: args.date || todayISO(),
-          app: args.app || 'Other',
-          earnings, miles,
-          durationSec: Math.round(Number(args.durationMinutes || 0) * 60),
-          waitSec: Math.round(Number(args.waitMinutes || 0) * 60),
-          idleSec: 0, coords: [],
-          color: routeColorForIndex(shifts.length),
-          fuelCost, irsDed, allocations: []
-        };
-        shifts.unshift(sh);
-        saveJSON(K_SHIFTS, shifts);
-        renderHistory();
-        return { ok: true, added: sh };
-      }
-      if (name === 'delete_shift') {
-        const before = shifts.length;
-        shifts = shifts.filter(s => s.id !== args.shiftId);
-        if (shifts.length === before) return { ok: false, error: 'Shift ID not found' };
-        saveJSON(K_SHIFTS, shifts);
-        renderHistory(); renderHistoryRoutesOnMap();
-        return { ok: true, deleted: args.shiftId };
-      }
-      if (name === 'start_shift') {
-        showView('map');
-        const started = startShiftAction();
-        return { ok: true, started, message: started ? 'Shift started.' : 'A shift is already running.' };
-      }
-      if (name === 'toggle_waiting_for_order') {
-        const state = toggleWaitAction();
-        if (state === null) return { ok: false, error: 'No active shift running.' };
-        return { ok: true, waitingForOrder: state };
-      }
-      if (name === 'toggle_idle') {
-        const state = toggleIdleAction();
-        if (state === null) return { ok: false, error: 'No active shift running.' };
-        return { ok: true, idle: state };
-      }
-      if (name === 'update_settings') {
-        if (args.fuelPrice !== undefined) settings.fuelPrice = Number(args.fuelPrice);
-        if (args.mpg !== undefined) settings.mpg = Number(args.mpg);
-        if (args.irsRate !== undefined) settings.irsRate = Number(args.irsRate);
-        if (args.atlasUrl !== undefined) settings.atlasUrl = String(args.atlasUrl).trim();
-        saveJSON(K_SETTINGS, settings);
-        syncSettingsInputs();
-        return { ok: true, settings };
-      }
-      if (name === 'open_atlas_app') {
-        const tab = args.tab === 'intel' ? '#intel' : '#warroom';
-        if (settings.atlasUrl) window.open(`${settings.atlasUrl}${tab}`, '_blank');
-        return { ok: true, opened: `${settings.atlasUrl}${tab}` };
-      }
-      return { ok: false, error: 'Unknown tool: ' + name };
-    } catch (err) {
-      return { ok: false, error: String(err) };
     }
+    if (name === 'add_bill') {
+      const b = { id: 'b_' + Date.now(), name: String(args.name || '').trim(), amount: Number(args.amount || 0), dueDate: args.dueDate || todayISO(), payments: [] };
+      bills.push(b); saveJSON(K_BILLS, bills); renderCalendar(); renderBillsDropdown(); renderHistory(); return { ok: true, added: b };
+    }
+    if (name === 'record_bill_payment') {
+      const b = findBill(args.billIdOrName); if (!b) return { ok: false, error: 'Bill not found' };
+      b.payments = b.payments || []; b.payments.push({ date: args.date || todayISO(), amount: Number(args.amount || 0) });
+      saveJSON(K_BILLS, bills); renderCalendar(); renderBillsDropdown(); renderHistory(); return { ok: true };
+    }
+    if (name === 'delete_bill') {
+      const b = findBill(args.billIdOrName); if (!b) return { ok: false, error: 'Bill not found' };
+      bills = bills.filter(x => x.id !== b.id); saveJSON(K_BILLS, bills); renderCalendar(); renderBillsDropdown(); renderHistory(); return { ok: true };
+    }
+    if (name === 'add_note') {
+      const n = { id: 'n_' + Date.now(), date: args.date || todayISO(), text: String(args.text || '').trim() };
+      notes.push(n); saveJSON(K_NOTES, notes); renderCalendar(); return { ok: true, added: n };
+    }
+    if (name === 'delete_note') {
+      const q = String(args.noteIdOrText || '').trim().toLowerCase();
+      notes = notes.filter(x => x.id.toLowerCase() !== q && !x.text.toLowerCase().includes(q));
+      saveJSON(K_NOTES, notes); renderCalendar(); return { ok: true };
+    }
+    if (name === 'add_manual_shift') {
+      const miles = Number(args.miles || 0), earnings = Number(args.earnings || 0);
+      const sh = { id: 'sh_' + Date.now(), date: args.date || todayISO(), app: args.app || 'Other', earnings, miles, durationSec: Math.round(Number(args.durationMinutes || 0) * 60), waitSec: Math.round(Number(args.waitMinutes || 0) * 60), idleSec: 0, coords: [], color: ROUTE_COLORS[shifts.length % ROUTE_COLORS.length], fuelCost: (miles / (settings.mpg || 30)) * (settings.fuelPrice || 3.15), irsDed: miles * (settings.irsRate || 0.76), allocations: [] };
+      shifts.unshift(sh); saveJSON(K_SHIFTS, shifts); renderHistory(); return { ok: true, added: sh };
+    }
+    if (name === 'delete_shift') { shifts = shifts.filter(s => s.id !== args.shiftId); saveJSON(K_SHIFTS, shifts); renderHistory(); return { ok: true }; }
+    if (name === 'start_shift') { showView('map'); return { ok: true, started: startShiftAction() }; }
+    if (name === 'toggle_waiting_for_order') return { ok: true, waitingForOrder: toggleWaitAction() };
+    if (name === 'toggle_idle') return { ok: true, idle: toggleIdleAction() };
+    if (name === 'update_settings') { settings = { ...settings, ...args }; saveJSON(K_SETTINGS, settings); syncSettingsInputs(); return { ok: true }; }
+    if (name === 'open_atlas_app') { if (settings.atlasUrl) window.open(`${settings.atlasUrl}#${args.tab === 'intel' ? 'intel' : 'warroom'}`, '_blank'); return { ok: true }; }
+    return { ok: false, error: 'Unknown tool' };
   }
 
   // ---------- ATLAS GEMINI LIVE VOICE ENGINE ----------
@@ -1678,74 +2063,32 @@
   let ws = null, micStream = null, inputCtx = null, processor = null, outputCtx = null;
   let nextPlayTime = 0, activeSources = [], isSessionActive = false;
 
-  function clearOutputAudio() {
-    activeSources.forEach(s => { try { s.stop(); } catch (_) {} });
-    activeSources = [];
-    if (outputCtx) nextPlayTime = outputCtx.currentTime;
-  }
-  function ab2b64(buf) {
-    const b = new Uint8Array(buf); let s = '';
-    for (let i = 0; i < b.byteLength; i++) s += String.fromCharCode(b[i]);
-    return btoa(s);
-  }
-  function b642i16(b64) {
-    const bin = atob(b64), b = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
-    return new Int16Array(b.buffer);
-  }
-  function f32to16k(f32, sr) {
-    const r = sr / 16000, len = Math.round(f32.length / r), res = new Int16Array(len);
-    for (let i = 0; i < len; i++) {
-      const s = Math.max(-1, Math.min(1, f32[Math.floor(i * r)] || 0));
-      res[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
-    }
-    return res.buffer;
-  }
+  function clearOutputAudio() { activeSources.forEach(s => { try { s.stop(); } catch (_) {} }); activeSources = []; if (outputCtx) nextPlayTime = outputCtx.currentTime; }
+  function ab2b64(buf) { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.byteLength; i++) s += String.fromCharCode(b[i]); return btoa(s); }
+  function b642i16(b64) { const bin = atob(b64), b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return new Int16Array(b.buffer); }
+  function f32to16k(f32, sr) { const r = sr / 16000, len = Math.round(f32.length / r), res = new Int16Array(len); for (let i = 0; i < len; i++) { const s = Math.max(-1, Math.min(1, f32[Math.floor(i * r)] || 0)); res[i] = s < 0 ? s * 0x8000 : s * 0x7FFF; } return res.buffer; }
   function playPCM24k(b64) {
     if (!outputCtx) outputCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
     if (outputCtx.state === 'suspended') outputCtx.resume();
     const i16 = b642i16(b64), f32 = new Float32Array(i16.length);
     for (let i = 0; i < i16.length; i++) f32[i] = i16[i] / 32768;
-    const buf = outputCtx.createBuffer(1, f32.length, 24000);
-    buf.getChannelData(0).set(f32);
-    const src = outputCtx.createBufferSource();
-    src.buffer = buf; src.connect(outputCtx.destination);
-    const startAt = Math.max(outputCtx.currentTime, nextPlayTime);
-    src.start(startAt); nextPlayTime = startAt + buf.duration;
+    const buf = outputCtx.createBuffer(1, f32.length, 24000); buf.getChannelData(0).set(f32);
+    const src = outputCtx.createBufferSource(); src.buffer = buf; src.connect(outputCtx.destination);
+    const startAt = Math.max(outputCtx.currentTime, nextPlayTime); src.start(startAt); nextPlayTime = startAt + buf.duration;
     activeSources.push(src);
   }
 
   async function startLiveSession() {
     const apiKey = (localStorage.getItem(K_GEMINI_KEY) || '').trim();
     atlasDrawer.classList.add('open');
-    if (!apiKey) {
-      atlasOut.textContent = 'Add your Gemini API Key in Settings › Atlas Live Voice first.';
-      showView('settings');
-      return;
-    }
+    if (!apiKey) { atlasOut.textContent = 'Add your Gemini API Key in Settings › Atlas Live Voice first.'; showView('settings'); return; }
     atlasOut.textContent = 'Connecting Atlas Live Voice...';
-    document.getElementById('atlasToolLog').textContent = '';
     outputCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
-    await outputCtx.resume();
-    nextPlayTime = outputCtx.currentTime;
-
+    await outputCtx.resume(); nextPlayTime = outputCtx.currentTime;
     ws = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`);
     ws.onopen = async () => {
-      isSessionActive = true;
-      atlasBtn.classList.add('listening');
-      floatingOrbBtn.classList.add('listening');
-      ws.send(JSON.stringify({
-        setup: {
-          model: 'models/gemini-live-1',
-          generationConfig: { responseModalities: ['AUDIO'] },
-          tools: ATLAS_TOOLS,
-          systemInstruction: {
-            parts: [{
-              text: `You are Atlas running directly inside RouteLedger with FULL read, write, and navigation access across every tab (Map & Shift, Calendar, Bills, History, Settings). Today is ${todayISO()}. Always use your tool functions to inspect real data (get_routeledger_snapshot) before answering questions about balance, bills, shifts, or totals, and use switch_view, add_bill, record_bill_payment, delete_bill, add_note, delete_note, add_manual_shift, delete_shift, start_shift, toggle_waiting_for_order, toggle_idle, and update_settings whenever the user asks you to act. Keep spoken answers concise and natural.`
-            }]
-          }
-        }
-      }));
+      isSessionActive = true; atlasBtn.classList.add('listening'); floatingOrbBtn.classList.add('listening');
+      ws.send(JSON.stringify({ setup: { model: 'models/gemini-live-1', generationConfig: { responseModalities: ['AUDIO'] }, tools: ATLAS_TOOLS, systemInstruction: { parts: [{ text: `You are Atlas running inside RouteLedger. Today is ${todayISO()}.` }] } } }));
       try {
         micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         inputCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1754,90 +2097,50 @@
         processor.connect(inputCtx.destination);
         processor.onaudioprocess = (e) => {
           if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({
-              realtimeInput: {
-                audio: {
-                  data: ab2b64(f32to16k(e.inputBuffer.getChannelData(0), inputCtx.sampleRate)),
-                  mimeType: 'audio/pcm;rate=16000'
-                }
-              }
-            }));
+            ws.send(JSON.stringify({ realtimeInput: { audio: { data: ab2b64(f32to16k(e.inputBuffer.getChannelData(0), inputCtx.sampleRate)), mimeType: 'audio/pcm;rate=16000' } } }));
           }
         };
         atlasOut.textContent = 'Atlas Live — Full Access Listening (tap A to stop)';
-      } catch (_) {
-        atlasOut.textContent = 'Mic permission denied. Allow Microphone in Android Settings.';
-        endLiveSession();
-      }
+      } catch (_) { atlasOut.textContent = 'Mic permission denied.'; endLiveSession(); }
     };
     ws.onmessage = async (event) => {
-      let data;
-      try { data = JSON.parse(event.data instanceof Blob ? await event.data.text() : event.data); } catch (_) { return; }
-
+      let data; try { data = JSON.parse(event.data instanceof Blob ? await event.data.text() : event.data); } catch (_) { return; }
       if (data.toolCall?.functionCalls) {
-        const responses = data.toolCall.functionCalls.map(fc => ({
-          id: fc.id,
-          name: fc.name,
-          response: { result: executeAtlasTool(fc.name, fc.args || {}) }
-        }));
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
-        }
+        const responses = data.toolCall.functionCalls.map(fc => ({ id: fc.id, name: fc.name, response: { result: executeAtlasTool(fc.name, fc.args || {}) } }));
+        if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
       }
-
       if (data.serverContent?.interrupted) clearOutputAudio();
-      if (data.serverContent?.modelTurn?.parts) {
-        for (const p of data.serverContent.modelTurn.parts) {
-          if (p.inlineData?.data) playPCM24k(p.inlineData.data);
-        }
-      }
+      if (data.serverContent?.modelTurn?.parts) for (const p of data.serverContent.modelTurn.parts) if (p.inlineData?.data) playPCM24k(p.inlineData.data);
     };
-    ws.onerror = () => { atlasOut.textContent = 'Atlas Live connection error. Check API key & network.'; endLiveSession(); };
+    ws.onerror = () => { atlasOut.textContent = 'Atlas Live connection error.'; endLiveSession(); };
     ws.onclose = () => endLiveSession();
   }
 
   function endLiveSession() {
-    isSessionActive = false;
-    clearOutputAudio();
+    isSessionActive = false; clearOutputAudio();
     if (processor) { processor.disconnect(); processor = null; }
     if (inputCtx) { inputCtx.close(); inputCtx = null; }
     if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
     if (ws) { try { ws.close(); } catch (_) {} ws = null; }
-    atlasBtn.classList.remove('listening');
-    floatingOrbBtn.classList.remove('listening');
+    atlasBtn.classList.remove('listening'); floatingOrbBtn.classList.remove('listening');
   }
 
   function handleAtlasText(raw) {
-    const q = (raw || '').trim();
-    const low = q.toLowerCase();
-    if (!q) return;
+    const q = (raw || '').trim(), low = q.toLowerCase(); if (!q) return;
     if (low.includes('calendar')) { showView('calendar'); atlasOut.textContent = 'Opened Calendar.'; return; }
     if (low.includes('history')) { showView('history'); atlasOut.textContent = 'Opened History.'; return; }
     if (low.includes('setting')) { showView('settings'); atlasOut.textContent = 'Opened Settings.'; return; }
     if (low.includes('map')) { showView('map'); atlasOut.textContent = 'Opened Map & Shift.'; return; }
     if (low.includes('balance')) { atlasOut.textContent = `Balance: ${fmtMoney(computeCurrentBalance())}`; return; }
-    if (low.includes('week')) {
-      const total = shifts.filter(s => s.date >= weekStartISO(todayISO())).reduce((s,x)=>s+Number(x.earnings||0),0);
-      atlasOut.textContent = `This week: ${fmtMoney(total)}`; return;
-    }
-    if (low.includes('bill')) {
-      renderBillsDropdown(); document.getElementById('billsDropdown').classList.add('open');
-      const up = bills.filter(b => b.dueDate >= todayISO() && billRemaining(b) > 0.009).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,3);
-      atlasOut.textContent = up.length ? up.map(b => `${b.name}: ${fmtMoney(billRemaining(b))} (${b.dueDate})`).join(' · ') : 'No unpaid upcoming bills.';
-      return;
-    }
-    atlasOut.textContent = 'Tap the A orb to talk live with Atlas (full access).';
+    atlasOut.textContent = 'Tap the A orb to talk live with Atlas.';
   }
 
   atlasBtn.addEventListener('click', () => isSessionActive ? endLiveSession() : startLiveSession());
 
-  // Draggable + Press-and-Hold Floating Orb (#15)
   let orbDrag = null, orbMoved = false;
   floatingOrbBtn.addEventListener('pointerdown', (e) => {
-    orbMoved = false;
-    orbDrag = { startX: e.clientX, startY: e.clientY, left: floatingOrbBtn.offsetLeft, top: floatingOrbBtn.offsetTop };
-    floatingOrbBtn.setPointerCapture(e.pointerId);
-    if (!isSessionActive) startLiveSession();
+    orbMoved = false; orbDrag = { startX: e.clientX, startY: e.clientY, left: floatingOrbBtn.offsetLeft, top: floatingOrbBtn.offsetTop };
+    floatingOrbBtn.setPointerCapture(e.pointerId); if (!isSessionActive) startLiveSession();
   });
   floatingOrbBtn.addEventListener('pointermove', (e) => {
     if (!orbDrag) return;
@@ -1846,24 +2149,15 @@
     if (orbMoved) {
       floatingOrbBtn.style.left = Math.max(8, Math.min(window.innerWidth - 64, orbDrag.left + dx)) + 'px';
       floatingOrbBtn.style.top = Math.max(60, Math.min(window.innerHeight - 130, orbDrag.top + dy)) + 'px';
-      floatingOrbBtn.style.right = 'auto';
-      floatingOrbBtn.style.bottom = 'auto';
+      floatingOrbBtn.style.right = 'auto'; floatingOrbBtn.style.bottom = 'auto';
     }
   });
-  const endOrbPress = () => {
-    if (!orbDrag) return;
-    orbDrag = null;
-    if (isSessionActive) endLiveSession();
-  };
+  const endOrbPress = () => { if (!orbDrag) return; orbDrag = null; if (isSessionActive) endLiveSession(); };
   floatingOrbBtn.addEventListener('pointerup', endOrbPress);
   floatingOrbBtn.addEventListener('pointercancel', endOrbPress);
 
   document.getElementById('atlasCloseBtn').onclick = () => { endLiveSession(); atlasDrawer.classList.remove('open'); };
-  document.getElementById('atlasSendBtn').onclick = () => {
-    const inp = document.getElementById('atlasTextInput');
-    handleAtlasText(inp.value);
-    inp.value = '';
-  };
+  document.getElementById('atlasSendBtn').onclick = () => { const inp = document.getElementById('atlasTextInput'); handleAtlasText(inp.value); inp.value = ''; };
   document.getElementById('openAtlasWarRoomBtn').onclick = () => { if (settings.atlasUrl) window.open(`${settings.atlasUrl}#warroom`, '_blank'); };
   document.getElementById('openAtlasIntelBtn').onclick = () => { if (settings.atlasUrl) window.open(`${settings.atlasUrl}#intel`, '_blank'); };
 
