@@ -554,6 +554,11 @@
   // ---------- Date Helpers ----------
   const todayISO = () => new Date().toISOString().slice(0, 10);
   const parseISO = (s) => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const addDaysISO = (iso, delta) => {
+    const d = parseISO(iso);
+    d.setDate(d.getDate() + delta);
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  };
   const daysBetween = (aISO, bISO) => Math.round((parseISO(bISO) - parseISO(aISO)) / 86400000);
   const fmtMoney = (n) => '$' + Number(n || 0).toFixed(2);
   const fmtDur = (sec) => {
@@ -577,7 +582,7 @@
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   };
 
-  // ---------- Bill Math & Queuing ----------
+  // ---------- Bill Math, Queuing & Rollover Targets (#22) ----------
   const billPaidTotal = (b) => (b.payments || []).reduce((s, p) => s + Number(p.amount || 0), 0);
   const billPaidToday = (b) => {
     const t = todayISO();
@@ -597,15 +602,62 @@
     );
   }
 
+  function computeBillScheduleForDay(bill, targetISO) {
+    const today = todayISO();
+    let rem = Math.max(0, Number(bill.amount || 0));
+    const payments = (bill.payments || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    let payIdx = 0;
+
+    // Apply payments prior to today first
+    while (payIdx < payments.length && (payments[payIdx].date || '') < today) {
+      rem = Math.max(0, rem - Number(payments[payIdx].amount || 0));
+      payIdx++;
+    }
+
+    const endDay = bill.dueDate >= today ? bill.dueDate : today;
+    const totalSpan = Math.max(1, daysBetween(today, endDay) + 1);
+    let cursor = today;
+    let dayNeed = 0;
+    let dayPaid = 0;
+
+    for (let i = 0; i < totalSpan; i++) {
+      while (payIdx < payments.length && (payments[payIdx].date || '') <= cursor) {
+        rem = Math.max(0, rem - Number(payments[payIdx].amount || 0));
+        payIdx++;
+      }
+
+      const daysLeft = Math.max(1, daysBetween(cursor, endDay) + 1);
+      const rawTarget = rem <= 0.009 ? 0 : rem / daysLeft;
+      const paidOnCursor = (bill.payments || [])
+        .filter(p => p.date === cursor)
+        .reduce((s, p) => s + Number(p.amount || 0), 0);
+
+      // Overpayment rolls forward into subsequent days' remaining balance
+      const remainingNeedOnCursor = Math.max(0, rawTarget - paidOnCursor);
+
+      if (cursor === targetISO) {
+        dayNeed = remainingNeedOnCursor;
+        dayPaid = paidOnCursor;
+        break;
+      }
+      cursor = addDaysISO(cursor, 1);
+    }
+
+    return {
+      billId: bill.id,
+      name: bill.name,
+      dueDate: bill.dueDate,
+      totalAmount: Number(bill.amount || 0),
+      remainingTotal: billRemaining(bill),
+      dayNeed,
+      dayPaid,
+      queued: isQueuedLaterSameName(bill)
+    };
+  }
+
   function billDailyTarget(bill) {
     if (isQueuedLaterSameName(bill)) return 0;
-    const rem = billRemaining(bill);
-    if (rem <= 0.009) return 0;
-    const t = todayISO();
-    const daysLeft = Math.max(1, daysBetween(t, bill.dueDate) + 1);
-    const paidToday = billPaidToday(bill);
-    const targetBeforeToday = (rem + paidToday) / daysLeft;
-    return Math.max(0, targetBeforeToday - paidToday);
+    return computeBillScheduleForDay(bill, todayISO()).dayNeed;
   }
 
   function billStatusColor(bill) {
@@ -968,7 +1020,6 @@
   document.getElementById('eaSaveBtn').onclick = () => {
     const sh = shifts.find(s => s.id === editingShiftId);
     if (!sh) return;
-    // Remove prior payments tied to this shiftId so re-allocating doesn't double-count
     bills.forEach(b => {
       if (Array.isArray(b.payments)) {
         b.payments = b.payments.filter(p => p.shiftId !== sh.id);
@@ -1133,11 +1184,39 @@
     const p = document.getElementById('calDayPanel');
     const dayBills = bills.filter(b => b.dueDate === selectedDate);
     const dayNotes = notes.filter(n => n.date === selectedDate);
+    const today = todayISO();
+
+    // #22: Active bills covering selectedDate with rollover daily target math
+    const activeTargets = bills
+      .filter(b => billRemaining(b) > 0.009 && (b.dueDate >= selectedDate || (selectedDate === today && b.dueDate < today)))
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+      .map(b => computeBillScheduleForDay(b, selectedDate));
+
     p.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <strong>${selectedDate}</strong>
         <button id="addEntryBtn" class="btn small primary">+ Add Bill / Note</button>
       </div>
+      <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px;">Daily Bill Targets (Rollover Applied)</div>
+      ${activeTargets.length ? activeTargets.map(tItem => {
+        const met = tItem.queued || tItem.dayNeed <= 0.009;
+        const badgeCls = met ? 'badge-green' : (tItem.dayPaid > 0 ? 'badge-orange' : 'badge-red');
+        const label = tItem.queued ? 'Queued' : (met ? '$0.00' : fmtMoney(tItem.dayNeed));
+        return `
+          <div class="bill-row">
+            <div class="bill-row-top">
+              <span>${tItem.name} <span style="color:var(--muted);font-weight:400;font-size:12px;">(Due ${tItem.dueDate.slice(5)})</span></span>
+              <span class="${badgeCls}">${label}</span>
+            </div>
+            <div class="bill-row-sub">
+              <span>Rem: ${fmtMoney(tItem.remainingTotal)}</span>
+              <span>Paid that day: ${fmtMoney(tItem.dayPaid)}</span>
+            </div>
+          </div>
+        `;
+      }).join('') : `<div style="color:var(--muted);font-size:12px;margin-bottom:8px;">No unpaid bills active for this date.</div>`}
+
+      ${dayBills.length ? `<div style="font-size:12px;font-weight:700;color:var(--muted);margin:10px 0 6px;">Scheduled Due on ${selectedDate}</div>` : ''}
       ${dayBills.map(b => `
         <div class="bill-row" style="display:flex;justify-content:space-between;align-items:center;">
           <div><strong>${b.name}</strong> — ${fmtMoney(b.amount)} <span style="color:var(--muted);font-size:12px;">(Left: ${fmtMoney(billRemaining(b))})</span></div>
@@ -1150,7 +1229,7 @@
           <button class="btn small danger" data-del-note="${n.id}">Del</button>
         </div>
       `).join('')}
-      ${!dayBills.length && !dayNotes.length ? `<div style="color:var(--muted);font-size:12px;">No bills or notes on this day.</div>` : ''}
+      ${!dayBills.length && !dayNotes.length && !activeTargets.length ? `<div style="color:var(--muted);font-size:12px;">No bills or notes on this day.</div>` : ''}
     `;
     document.getElementById('addEntryBtn').onclick = () => openDayModal(selectedDate);
     p.querySelectorAll('[data-del-bill]').forEach(btn => {
