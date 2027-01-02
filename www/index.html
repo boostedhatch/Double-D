@@ -182,7 +182,7 @@
     .summary-chip strong { display: block; font-size: 13px; margin-top: 2px; }
     .shift-item {
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
-      padding: 10px; margin-top: 8px; user-select: none;
+      padding: 10px; margin-top: 8px; user-select: none; cursor: pointer;
     }
     .shift-item-top { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
     .shift-item-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
@@ -327,12 +327,12 @@
       <div class="history-header">
         <div>
           <div style="font-size:18px;font-weight:800;">History</div>
-          <div style="font-size:11px;color:var(--muted);">Long-press any shift to delete</div>
+          <div style="font-size:11px;color:var(--muted);">Tap shift to allocate • Long-press to delete</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <button id="manualAddShiftBtn" class="btn small primary">+ Add Shift</button>
           <div class="balance-pill">
-            <small>Current Balance</small>
+            <small>Personal Balance</small>
             <span id="historyBalance">$0.00</span>
           </div>
         </div>
@@ -452,6 +452,20 @@
     <div class="btn-row">
       <button id="eosDiscardBtn" class="btn danger">Don't Save</button>
       <button id="eosSaveBtn" class="btn primary">Save to History</button>
+    </div>
+  </div>
+</div>
+
+<!-- Retroactive Shift Allocation Modal (#20) -->
+<div id="editAllocModal" class="modal-backdrop">
+  <div class="modal">
+    <h3>Allocate Shift Earnings</h3>
+    <div id="eaMeta" style="font-size:13px;color:var(--muted);margin-bottom:8px;"></div>
+    <div id="eaAllocList"></div>
+    <div id="eaRemainingLine" style="font-size:13px;font-weight:700;margin:8px 0;"></div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button id="eaCancelBtn" class="btn">Cancel</button>
+      <button id="eaSaveBtn" class="btn primary">Save Allocations</button>
     </div>
   </div>
 </div>
@@ -603,13 +617,15 @@
     return 'red';
   }
 
+  // #21: Personal allocated money only (never negative)
   function computeCurrentBalance() {
-    const t = todayISO();
-    const totalEarned = shifts.reduce((s, sh) => s + Number(sh.earnings || 0), 0);
-    const billsDue = bills
-      .filter(b => b.dueDate <= t)
-      .reduce((s, b) => s + Number(b.amount || 0), 0);
-    return totalEarned - billsDue;
+    let personalTotal = 0;
+    shifts.forEach(sh => {
+      (sh.allocations || []).forEach(a => {
+        if (a.billId === 'PERSONAL') personalTotal += Number(a.amount || 0);
+      });
+    });
+    return Math.max(0, personalTotal);
   }
 
   // ---------- Android WebView Safe Share/Clipboard Export ----------
@@ -820,25 +836,31 @@
 
   // ---------- End-of-Shift Allocation ----------
   let pendingShift = null;
-  function buildAllocationHtml(className = 'alloc-input') {
+  function buildAllocationHtml(className = 'alloc-input', existingAllocs = []) {
     const mk = monthKey(todayISO());
     const nmk = nextMonthKey(mk);
+    const allocMap = {};
+    (existingAllocs || []).forEach(a => { allocMap[a.billId] = Number(a.amount || 0); });
+
     const eligibleBills = bills
-      .filter(b => monthKey(b.dueDate) === mk || monthKey(b.dueDate) === nmk)
+      .filter(b => monthKey(b.dueDate) === mk || monthKey(b.dueDate) === nmk || allocMap[b.id] > 0)
       .sort((a,b) => a.dueDate.localeCompare(b.dueDate));
 
-    return eligibleBills.map(b => `
-      <div class="alloc-row">
-        <div>
-          <div style="font-weight:700;font-size:13px;">${b.name} <span style="color:var(--muted);font-weight:400;">(${b.dueDate})</span></div>
-          <div style="font-size:11px;color:var(--muted);">Rem: ${fmtMoney(billRemaining(b))} • Today target: ${fmtMoney(billDailyTarget(b))}</div>
+    return eligibleBills.map(b => {
+      const val = allocMap[b.id] ? allocMap[b.id].toFixed(2) : '';
+      return `
+        <div class="alloc-row">
+          <div>
+            <div style="font-weight:700;font-size:13px;">${b.name} <span style="color:var(--muted);font-weight:400;">(${b.dueDate})</span></div>
+            <div style="font-size:11px;color:var(--muted);">Rem: ${fmtMoney(billRemaining(b))} • Today target: ${fmtMoney(billDailyTarget(b))}</div>
+          </div>
+          <input type="number" step="0.01" data-bill-id="${b.id}" class="${className}" value="${val}" placeholder="0.00" />
         </div>
-        <input type="number" step="0.01" data-bill-id="${b.id}" class="${className}" placeholder="0.00" />
-      </div>
-    `).join('') + `
+      `;
+    }).join('') + `
       <div class="alloc-row">
         <div><div style="font-weight:700;font-size:13px;">Personal</div><div style="font-size:11px;color:var(--muted);">Keep unallocated</div></div>
-        <input type="number" step="0.01" data-bill-id="PERSONAL" class="${className}" placeholder="0.00" />
+        <input type="number" step="0.01" data-bill-id="PERSONAL" class="${className}" value="${allocMap['PERSONAL'] ? allocMap['PERSONAL'].toFixed(2) : ''}" placeholder="0.00" />
       </div>
     `;
   }
@@ -912,6 +934,66 @@
     saveJSON(K_BILLS, bills);
     resetShiftUI();
     renderHistoryRoutesOnMap();
+    renderBillsDropdown();
+    renderHistory();
+    renderCalendar();
+  };
+
+  // ---------- Retroactive Shift Allocation Modal (#20) ----------
+  let editingShiftId = null;
+  function openEditAllocModal(shiftId) {
+    const sh = shifts.find(s => s.id === shiftId);
+    if (!sh) return;
+    editingShiftId = shiftId;
+    const currentAllocSum = (sh.allocations || []).reduce((s, a) => s + Number(a.amount || 0), 0);
+    document.getElementById('eaMeta').textContent =
+      `${sh.date} • ${sh.app || 'Shift'} • Earned: ${fmtMoney(sh.earnings)} • Allocated: ${fmtMoney(currentAllocSum)}`;
+    document.getElementById('eaAllocList').innerHTML = buildAllocationHtml('ea-alloc-input', sh.allocations || []);
+    const updateEaRemaining = () => {
+      let sum = 0;
+      document.querySelectorAll('.ea-alloc-input').forEach(i => sum += Number(i.value || 0));
+      const left = Number(sh.earnings || 0) - sum;
+      const el = document.getElementById('eaRemainingLine');
+      el.textContent = `Unassigned: ${fmtMoney(left)}`;
+      el.style.color = Math.abs(left) < 0.01 ? 'var(--green)' : (left < 0 ? 'var(--red)' : 'var(--orange)');
+    };
+    document.querySelectorAll('.ea-alloc-input').forEach(inp => inp.oninput = updateEaRemaining);
+    updateEaRemaining();
+    document.getElementById('editAllocModal').classList.add('open');
+  }
+  document.getElementById('eaCancelBtn').onclick = () => {
+    editingShiftId = null;
+    document.getElementById('editAllocModal').classList.remove('open');
+  };
+  document.getElementById('eaSaveBtn').onclick = () => {
+    const sh = shifts.find(s => s.id === editingShiftId);
+    if (!sh) return;
+    // Remove prior payments tied to this shiftId so re-allocating doesn't double-count
+    bills.forEach(b => {
+      if (Array.isArray(b.payments)) {
+        b.payments = b.payments.filter(p => p.shiftId !== sh.id);
+      }
+    });
+    const allocs = [];
+    document.querySelectorAll('.ea-alloc-input').forEach(inp => {
+      const amt = Number(inp.value || 0);
+      if (amt > 0) {
+        const bid = inp.getAttribute('data-bill-id');
+        allocs.push({ billId: bid, amount: amt });
+        if (bid !== 'PERSONAL') {
+          const b = bills.find(x => x.id === bid);
+          if (b) {
+            b.payments = b.payments || [];
+            b.payments.push({ date: sh.date || todayISO(), amount: amt, shiftId: sh.id });
+          }
+        }
+      }
+    });
+    sh.allocations = allocs;
+    saveJSON(K_SHIFTS, shifts);
+    saveJSON(K_BILLS, bills);
+    editingShiftId = null;
+    document.getElementById('editAllocModal').classList.remove('open');
     renderBillsDropdown();
     renderHistory();
     renderCalendar();
@@ -1220,13 +1302,15 @@
                           <div class="collapse-body ${dCollapsed?'collapsed':''}" id="d_${dk}">
                             ${dShifts.map(sh => {
                               const down = (sh.waitSec || 0) + (sh.idleSec || 0);
+                              const allocSum = (sh.allocations || []).reduce((s,a)=>s+Number(a.amount||0),0);
+                              const allocTag = allocSum <= 0.009 ? ' • <span style="color:var(--orange);">Unallocated</span>' : ` • Alloc ${fmtMoney(allocSum)}`;
                               return `
                                 <div class="shift-item" data-shift-id="${sh.id}">
                                   <div class="shift-item-top">
                                     <span>${sh.date} • ${sh.app || 'Shift'}</span>
                                     <span style="color:var(--green);">${fmtMoney(sh.earnings)}</span>
                                   </div>
-                                  <div class="shift-item-sub">${sh.miles.toFixed(2)} mi • Time ${fmtDur(sh.durationSec||0)} • Wait/Idle ${fmtMMSS(down)}</div>
+                                  <div class="shift-item-sub">${sh.miles.toFixed(2)} mi • Time ${fmtDur(sh.durationSec||0)} • Wait/Idle ${fmtMMSS(down)}${allocTag}</div>
                                 </div>
                               `;
                             }).join('')}
@@ -1252,8 +1336,11 @@
 
     el.querySelectorAll('.shift-item').forEach(row => {
       let pressTimer = null;
+      let didLongPress = false;
       const startPress = () => {
+        didLongPress = false;
         pressTimer = setTimeout(() => {
+          didLongPress = true;
           const id = row.getAttribute('data-shift-id');
           if (confirm('Delete this shift permanently?')) {
             shifts = shifts.filter(s => s.id !== id);
@@ -1268,6 +1355,10 @@
       row.addEventListener('mousedown', startPress);
       row.addEventListener('mouseup', cancelPress);
       row.addEventListener('mouseleave', cancelPress);
+      row.addEventListener('click', () => {
+        if (didLongPress) { didLongPress = false; return; }
+        openEditAllocModal(row.getAttribute('data-shift-id'));
+      });
     });
   }
 
